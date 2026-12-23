@@ -32,9 +32,9 @@ Take the lowest-numbered increment that isn't `done`. If none is left, act as **
 - To stop safely, leave the tree committed and the increment's status accurate. The next agent continues from git alone.
 
 ## Commands to run another agent headless (from the repository root)
-- Codex: `codex exec --full-auto -C . "<prompt>"`
+- Codex: `codex exec -s workspace-write -C . "<prompt>"`
 - Gemini: `gemini --approval-mode yolo -p "<prompt>"` (review with `--approval-mode plan`, which is read-only)
 - Claude: `claude -p "<prompt>" --permission-mode acceptEdits`
-- Local Qwen: `codex exec -p local --full-auto -C . "<prompt>"` (needs LM Studio running)
+- Local Qwen: `codex exec -p local -s workspace-write -C . "<prompt>"` (needs LM Studio running)
 
 A standard prompt: `Follow OPERATING.md in this repository. Continue as <role>.`
