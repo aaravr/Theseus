@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 coder: codex
-reviewer:
+reviewer: claude
 round: 2
 ---
 # 003 · Feature branches and pull requests against develop
