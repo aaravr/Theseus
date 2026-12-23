@@ -1,6 +1,6 @@
 ---
-status: todo
-coder:
+status: coding
+coder: codex
 reviewer:
 round: 1
 ---
