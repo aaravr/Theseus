@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 coder: codex
-reviewer:
+reviewer: claude
 round: 1
 ---
 # 002 · Separate `develop` and `main`; commits without operator help
