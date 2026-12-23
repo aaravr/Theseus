@@ -1,8 +1,8 @@
 ---
-status: review
+status: changes
 coder: codex
 reviewer:
-round: 1
+round: 2
 ---
 # 001 · Bootstrap: make check, coordinator, watchdog
 
