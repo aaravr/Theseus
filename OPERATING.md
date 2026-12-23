@@ -17,7 +17,7 @@ Take the lowest-numbered increment that isn't `done`. If none is left, act as **
 1. Set `status: coding`, `coder: <you>`, then commit.
 2. Write the tests first, then the code. Keep the change small: one increment, one purpose.
 3. Run `make check`. It must pass. Never weaken or delete a test, a check or this file to make it pass.
-4. Commit with the trailer `Coded-By: <you>`, then set `status: review`. Don't change the git user: the repository is configured for "Raghu".
+4. Commit with the trailer `Coded-By: <you>`, then set `status: review`. Don't change the git user: the repository is configured for "Raghu". Never add `Co-Authored-By` lines; use only the `Coded-By` and `Reviewed-By` trailers.
 
 ## Reviewing an increment (you are the reviewer, from a fresh session)
 1. Read only the brief, `git diff <base>..HEAD` and the output of `make check`, which you run yourself.
