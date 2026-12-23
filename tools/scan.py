@@ -13,9 +13,16 @@ PATTERN = re.compile(
 
 if __name__ == "__main__":
     found = False
-    for raw in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")[:-1]:
+    command = ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"]
+    for raw in subprocess.check_output(command).split(b"\0")[:-1]:
         path = Path(os.fsdecode(raw))
-        if not path.is_symlink() and PATTERN.search(path.read_bytes()):
+        if path.is_symlink():
+            continue
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        if PATTERN.search(data):
             print("Possible secret in", path)
             found = True
     raise SystemExit(found)

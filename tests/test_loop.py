@@ -122,7 +122,8 @@ def test_stale(queue):
     assert "stale" in Path("runs/alerts.log").read_text()
 
 
-def test_publish_separate_trailers(tmp_path, monkeypatch):
+@pytest.mark.parametrize("second_round", [False, True])
+def test_publish_separate_trailers(tmp_path, monkeypatch, second_round):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
@@ -154,6 +155,8 @@ def test_publish_separate_trailers(tmp_path, monkeypatch):
     script = Path("tools/publish.sh")
     script.write_bytes((ROOT / script).read_bytes())
     commit("Coded-By: codex")
+    if second_round:
+        commit("Coded-By: claude")
     commit("Reviewed-By: codex")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == base
@@ -161,3 +164,105 @@ def test_publish_separate_trailers(tmp_path, monkeypatch):
     commit("Reviewed-By: gemini")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == git("rev-parse", "HEAD")
+
+
+def watchdog():
+    subprocess.run(["sh", ROOT / "tools/watchdog.sh"], check=True)
+
+
+@pytest.mark.parametrize("status", ["todo", "review"])
+@pytest.mark.parametrize("failure", ["check failed", "timeout", "crash"])
+def test_failure_alert(queue, monkeypatch, status, failure):
+    queue.write_text(queue.read_text().replace("todo", status))
+    calls = []
+
+    def fake(command, timeout):
+        check = command == ["make", "check"]
+        calls.append(check)
+        if check:
+            return "crash" if failure == "check failed" else "ok"
+        return "ok" if failure == "check failed" else failure
+
+    monkeypatch.setattr(loop, "invoke", fake)
+    loop.run(3, 1)
+    if failure == "check failed":
+        assert calls == ([False, True] if status == "todo" else [True])
+    else:
+        assert calls == ([False] if status == "todo" else [True, False])
+    assert loop.read("status.json")["result"] == failure
+    watchdog()
+    watchdog()
+    log = Path("runs/alerts.log")
+    assert len(log.read_text().splitlines()) == 1
+    assert failure in log.read_text()
+    loop.beat("ok")
+    watchdog()
+    loop.beat(failure)
+    watchdog()
+    assert len(log.read_text().splitlines()) == 2
+
+
+@pytest.mark.parametrize(
+    "brief", ["---\nstatus: blocked\n---", "missing", "---\ncoder: codex\n---"]
+)
+def test_stop_blocked(queue, monkeypatch, brief):
+    queue.write_text(brief)
+    monkeypatch.setattr(loop, "invoke", lambda *args: pytest.fail("unexpected agent"))
+    loop.run(2, 1)
+    assert loop.read("status.json")["status"] == "blocked"
+    watchdog()
+    watchdog()
+    assert len(Path("runs/alerts.log").read_text().splitlines()) == 1
+
+
+def test_scan_worktree(queue):
+    subprocess.run(["git", "init"], check=True)
+    subprocess.run(["git", "add", queue], check=True)
+    queue.unlink()
+    script = [sys.executable, ROOT / "tools/scan.py"]
+    subprocess.run(script, check=True)
+    Path("new").write_bytes(b"password=" + b"x" * 16)
+    result = subprocess.run(script, check=False, capture_output=True)
+    assert result.returncode == 1
+    assert b"Possible secret in new" in result.stdout
+
+
+def test_repair_and_history(queue, monkeypatch):
+    subprocess.run(["git", "init"], check=True)
+    queue.write_text("---\nstatus: changes\ncoder: gemini\nround: 2\n---\n")
+    subprocess.run(["git", "add", queue], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-m",
+            "earlier round",
+        ],
+        check=True,
+    )
+    script = Path("repair.py")
+    script.write_text(f"""
+from pathlib import Path
+import sys
+p = Path({str(queue)!r})
+if sys.argv[1] == "codex":
+    assert sys.argv[-1].endswith("as coder.")
+    p.write_text(p.read_text().replace("changes", "coding").replace("gemini", "codex"))
+    p.write_text(p.read_text().replace("coding", "review"))
+else:
+    assert sys.argv[1] == "claude"
+    assert sys.argv[-1].endswith("as reviewer.")
+    p.write_text(p.read_text().replace("review", "done"))
+""")
+    monkeypatch.setattr(
+        loop, "COMMANDS", {n: [sys.executable, str(script), n] for n in loop.COMMANDS}
+    )
+    loop.run(1, 5)
+    assert loop.read("status.json")["status"] == "review"
+    Path("runs/coders.json").unlink()
+    loop.run(1, 5)
+    assert loop.read("status.json")["status"] == "done"

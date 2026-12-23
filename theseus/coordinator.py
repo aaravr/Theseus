@@ -56,10 +56,15 @@ def invoke(command, timeout):
 
 def current():
     for path in sorted(Path("docs/increments").glob("[0-9][0-9][0-9]-*.md")):
-        header = path.read_text().split("---", 2)[1]
+        match = re.match(r"---\n(.*?)^---$", path.read_text(), re.MULTILINE | re.DOTALL)
+        if not match:
+            return path, {"status": "blocked"}
+        header = match[1]
         fields = dict(
             line.split(": ", 1) for line in header.splitlines() if ": " in line
         )
+        if not fields.get("status"):
+            return path, {"status": "blocked"}
         if fields["status"] != "done":
             return path, fields
     return None, {"status": "done"}
