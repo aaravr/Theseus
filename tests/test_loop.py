@@ -398,7 +398,21 @@ def test_next_claim_waits_for_merge(queue, monkeypatch):
     assert git("rev-parse", "HEAD") == git("rev-parse", "origin/develop")
 
 
-@pytest.mark.parametrize("case", ["pass", "missing", "self", "fail", "moved", "auth"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "pass",
+        "missing",
+        "self",
+        "fail",
+        "moved",
+        "auth",
+        "merged",
+        "diverged",
+        "changes",
+        "absent",
+    ],
+)
 def test_feature_publish(queue, tmp_path, monkeypatch, case):
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
@@ -410,7 +424,9 @@ def test_feature_publish(queue, tmp_path, monkeypatch, case):
     git("init", "-b", "main")
     git("config", "user.name", "Fixture")
     git("config", "user.email", "a@b")
-    queue.write_text(queue.read_text() + "# Sample title\n")
+    queue.write_text(
+        queue.read_text().replace("round: 1", "round: 2") + "# Sample title\n"
+    )
     Path("Makefile").write_text("check:\n\ttest ! -e dirty && test ! -e fail\n")
     git("add", ".")
     git("commit", "-m", "base")
@@ -425,8 +441,23 @@ def test_feature_publish(queue, tmp_path, monkeypatch, case):
     git("commit", "--allow-empty", "-m", "repair", "-m", "Coded-By: claude")
     if case != "missing":
         reviewer = "codex" if case == "self" else "gemini"
+        reviews = Path("docs/reviews")
+        reviews.mkdir()
+        (reviews / f"001-round1-{reviewer}.md").write_text("VERDICT: GO\n")
+        if case != "absent":
+            verdict = "CHANGES" if case == "changes" else "GO"
+            (reviews / f"001-round2-{reviewer}.md").write_text(
+                f"Review\nVERDICT: {verdict}\n"
+            )
+        git("add", "docs")
         git("commit", "--allow-empty", "-m", "GO", "-m", f"Reviewed-By: {reviewer}")
     tip = git("rev-parse", "HEAD")
+    if case == "merged":
+        git("branch", "-f", "develop", tip)
+        git("push", "origin", "develop")
+    if case == "diverged":
+        other = git("commit-tree", "main^{tree}", "-p", "main", "-m", "other")
+        git("push", "origin", f"{other}:refs/heads/feature/001-test")
     Path("dirty").touch()
     Path("tools").mkdir()
     for name in ("publish.sh", "notify.sh"):
@@ -439,7 +470,13 @@ case "$1 $2" in
     "pr list") if test -f opened; then echo 42; fi ;;
     "pr create") touch opened; echo https://example.invalid/repo/pull/42 ;;
     "pr view") if test "$CASE" = moved; then echo stale; else git rev-parse HEAD; fi ;;
-    "pr merge"|"pr comment") exit 0 ;;
+    "pr comment") exit 0 ;;
+    "pr merge")
+        set -e
+        while test "$#" -gt 0 && test "$1" != --body; do shift; done
+        merge=$(git commit-tree HEAD^{tree} -p develop -p HEAD -m Merge -m "$2")
+        git push origin "$merge:refs/heads/develop"
+        git branch -f develop "$merge" ;;
     *) exit 1 ;;
 esac
 """)
@@ -449,7 +486,19 @@ esac
     calls = Path("calls").read_text()
     if case == "auth":
         assert "pr " not in calls
-        assert "gh" in Path("runs/alerts.log").read_text()
+        assert (
+            "gh authentication unavailable, run gh auth login"
+            in Path("runs/alerts.log").read_text()
+        )
+        return
+    if case == "merged":
+        assert "pr " not in calls
+        assert not git("--git-dir=remote.git", "branch", "--list", "feature/*")
+        return
+    if case == "diverged":
+        assert "pr " not in calls
+        assert git("--git-dir=remote.git", "rev-parse", "feature/001-test") == other
+        assert "diverged feature/001-test" in Path("runs/publish.log").read_text()
         return
     assert git("--git-dir=remote.git", "rev-parse", "feature/001-test") == tip
     assert calls.count("pr create") == 1
@@ -457,5 +506,20 @@ esac
     assert ("pr merge" in calls) == (case == "pass")
     if case == "pass":
         assert f"--match-head-commit {tip}" in calls and "--merge" in calls
+        merged = git("rev-parse", "develop")
+        assert git("rev-parse", "develop^2") == tip
+        assert git("--git-dir=remote.git", "rev-parse", "main") == merged
+    if case == "moved":
+        assert f"make check passed for {tip}" in calls
+        assert (
+            "PR head changed for feature/001-test"
+            in Path("runs/alerts.log").read_text()
+        )
+    if case in ("changes", "absent"):
+        assert "pr comment" not in calls
+    if case == "fail":
+        assert f"make check failed for {tip}" in calls
+        assert Path("runs/publish.log").read_text().count(f"check failed {tip}") == 1
     if case in ("fail", "pass"):
+        assert calls.count("pr comment") == 1
         assert "pr comment" in calls and tip in calls and case in calls

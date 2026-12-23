@@ -8,6 +8,11 @@ exec >>runs/publish.log 2>&1
 log() { echo "$(date -Is) $*"; }
 stop() { log "$*"; exit 1; }
 
+alert() {
+    log "$1" | tee -a runs/alerts.log
+    sh tools/notify.sh "$1"
+}
+
 git fetch -q --no-tags origin || stop "fetch failed"
 publish_feature() (
     branch=$1
@@ -49,6 +54,19 @@ publish_feature() (
     done <<<"$coders"
     $seen || exit 0
 
+    increment=${branch#feature/}
+    round=$(git show "$sha:$brief" | sed -n '2,/^---$/s/^round: //p')
+    [[ $round =~ ^[1-9][0-9]*$ ]] || stop "invalid review round for $branch"
+    review="docs/reviews/${increment%%-*}-round$round-$reviewer.md"
+    if ! verdict=$(git show "$sha:$review" | tail -n 1) || [ "$verdict" != "VERDICT: GO" ]; then
+        log "waiting for GO in $review"
+        exit 0
+    fi
+
+    # Creation returns a URL, while subsequent listings return the PR number.
+    failed="runs/failed-${pr##*/}-$sha"
+    [ ! -f "$failed" ] || exit 0
+
     tmp=$(mktemp -d)
     trap 'git worktree remove --force "$tmp/check" || true; rmdir "$tmp"' EXIT
     git worktree add -q --detach "$tmp/check" "$sha"
@@ -59,10 +77,16 @@ publish_feature() (
     if make -C "$tmp/check" check; then result=passed; fi
     log "check $result $sha"
     gh pr comment "$pr" --body "make check $result for $sha"
-    [ "$result" = passed ] || exit 0
+    if [ "$result" = failed ]; then
+        touch "$failed"
+        exit 0
+    fi
     head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
-    [ "$head" = "$sha" ] || stop "PR head changed for $branch"
-    gh pr merge "$pr" --merge --match-head-commit "$sha"
+    if [ "$head" != "$sha" ]; then
+        alert "PR head changed for $branch"
+        exit 1
+    fi
+    gh pr merge "$pr" --merge --match-head-commit "$sha" --body "Reviewed-By: $reviewer"
 )
 
 branches=$(git for-each-ref --format='%(refname:strip=2)' refs/heads/feature/)
@@ -79,8 +103,7 @@ if [ -n "$branches" ]; then
         done <<<"$branches"
     else
         message="gh authentication unavailable, run gh auth login"
-        log "$message" | tee -a runs/alerts.log
-        sh tools/notify.sh "$message"
+        alert "$message"
     fi
 fi
 
