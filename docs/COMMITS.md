@@ -6,9 +6,12 @@ Theseus studies autonomous coding, so who or what wrote each change is part of t
 |---|---|---|
 | Human-led design, methodology, decisions | Raghu Ethirajan | — |
 | Human-led code written with an AI assistant | Raghu Ethirajan | `AI-Assisted-By: <tool> (<model>)` |
-| Autonomous experimental coding | Theseus Bot | `Agent: Theseus`, `Provider:`, `Harness:`, `Model:`, `Run-ID:`, `Increment:`, `Coded-By:` |
+| Theseus framework code written by an agent (Codex, Gemini, Claude, Qwen) | Raghu Ethirajan | `AI-Assisted-By: <harness> (<model>)`, `Coded-By:` |
+| Autonomous experimental coding, in benchmark-project workspaces only | Theseus Bot | `Agent: Theseus`, `Provider:`, `Harness:`, `Model:`, `Run-ID:`, `Increment:`, `Coded-By:` |
 | Independent review | (the review commit's author, as above) | `Reviewed-By: <provider>`; the full review lives in `docs/reviews/` |
 | Integration and release | Raghu Ethirajan, by merging pull requests | — |
+
+**Theseus Bot** is a git identity, not an agent or a GitHub account. It stands for the autonomous Theseus runtime when it builds a benchmark application, whichever model did the coding. The execution ledger records the actual provider, model, reviewer, checkpoints, verification and any substitutions. Workspaces set `user.name "Theseus Bot"` and `user.email "theseus-bot@noreply.theseus.invalid"`, a reserved domain that never routes. The framework repository itself is always committed under Raghu Ethirajan.
 
 Rules:
 - Subjects follow Conventional Commits: `feat(scope): …`, `fix(…)`, `docs(…)`, `test(…)`, `chore(…)`.
