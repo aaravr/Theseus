@@ -9,6 +9,81 @@ log() { echo "$(date -Is) $*"; }
 stop() { log "$*"; exit 1; }
 
 git fetch -q --no-tags origin || stop "fetch failed"
+publish_feature() (
+    branch=$1
+    sha=$(git rev-parse "refs/heads/$branch")
+    git merge-base --is-ancestor "$sha" refs/remotes/origin/develop && exit 0
+    remote_ref="refs/remotes/origin/$branch"
+    if git show-ref --verify --quiet "$remote_ref"; then
+        git merge-base --is-ancestor "$remote_ref" "$sha" || stop "diverged $branch"
+    fi
+    if [ "$(git rev-parse -q --verify "$remote_ref" || true)" != "$sha" ]; then
+        git push -q origin "$sha:refs/heads/$branch"
+    fi
+
+    brief="docs/increments/${branch#feature/}.md"
+    pr=$(gh pr list --head "$branch" --base develop --state open --json number --jq '.[0].number // empty')
+    if [ -z "$pr" ]; then
+        title=$(git show "$sha:$brief" | sed -n '/^# /{s/^# //p;q;}')
+        [ -n "$title" ] || stop "missing title for $branch"
+        url=$(gh repo view --json url --jq .url)
+        pr=$(gh pr create --base develop --head "$branch" --title "$title" \
+            --body "[Increment brief]($url/blob/$sha/$brief)")
+        [ -n "$pr" ] || stop "missing PR URL for $branch"
+    fi
+
+    reviewer=$(git log -1 --format='%(trailers:key=Reviewed-By,valueonly)' "$sha")
+    case "$reviewer" in
+        codex|gemini|claude|qwen-local) ;;
+        *) log "waiting for review of $branch"; exit 0 ;;
+    esac
+    coders=$(git log --format='%(trailers:key=Coded-By,valueonly)' "origin/develop..$sha")
+    seen=false
+    while IFS= read -r coder; do
+        case "$coder" in
+            "") continue ;;
+            "$reviewer") log "refused self-review on $branch"; exit 0 ;;
+            codex|gemini|claude|qwen-local) seen=true ;;
+            *) stop "unknown coder on $branch" ;;
+        esac
+    done <<<"$coders"
+    $seen || exit 0
+
+    tmp=$(mktemp -d)
+    trap 'git worktree remove --force "$tmp/check" || true; rmdir "$tmp"' EXIT
+    git worktree add -q --detach "$tmp/check" "$sha"
+    if [ -d .venv ]; then
+        ln -s "$PWD/.venv" "$tmp/check/.venv"
+    fi
+    result=failed
+    if make -C "$tmp/check" check; then result=passed; fi
+    log "check $result $sha"
+    gh pr comment "$pr" --body "make check $result for $sha"
+    [ "$result" = passed ] || exit 0
+    head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+    [ "$head" = "$sha" ] || stop "PR head changed for $branch"
+    gh pr merge "$pr" --merge --match-head-commit "$sha"
+)
+
+branches=$(git for-each-ref --format='%(refname:strip=2)' refs/heads/feature/)
+if [ -n "$branches" ]; then
+    unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+    if gh auth status; then
+        while IFS= read -r branch; do
+            # Keep failures isolated without disabling errexit inside the worker.
+            set +e
+            (set -e; publish_feature "$branch")
+            rc=$?
+            set -e
+            if [ "$rc" != 0 ]; then log "publish failed for $branch"; fi
+        done <<<"$branches"
+    else
+        message="gh authentication unavailable, run gh auth login"
+        log "$message" | tee -a runs/alerts.log
+        sh tools/notify.sh "$message"
+    fi
+fi
+
 tip=$(git rev-parse refs/heads/develop)
 remote=refs/remotes/origin/develop
 if git show-ref --verify --quiet "$remote"; then

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -212,15 +213,21 @@ def test_bundle_import(tmp_path, monkeypatch, copied):
     Path(".git/info/exclude").write_text("runs/\n")
     git("commit", "--allow-empty", "-m", "base")
     Path("runs").mkdir()
-    bundle = "runs/develop.bundle"
+    bundle = "runs/feature.bundle"
+    base = git("rev-parse", "develop")
     git("switch", "-c", "other")
     git("commit", "--allow-empty", "-m", "other")
-    git("switch", "develop")
+    git("switch", "-c", "feature/001-test", "develop")
     Path("new").write_text("change")
     git("add", "new")
     git("commit", "-m", "change")
     tip = git("rev-parse", "HEAD")
-    git("bundle", "create", bundle, "develop")
+    git("bundle", "create", bundle, "feature/001-test")
+    git("switch", "develop")
+    loop.run(0, 5)
+    assert Path(bundle).exists()
+    assert git("rev-parse", "HEAD") == base
+    git("switch", "feature/001-test")
     git("reset", "--hard", "other")
     loop.run(0, 5)
     assert git("rev-parse", "HEAD") == git("rev-parse", "other")
@@ -236,6 +243,7 @@ def test_bundle_import(tmp_path, monkeypatch, copied):
     assert git("rev-parse", "HEAD") == tip
     assert Path("new").read_text() == "change"
     assert not Path(bundle).exists()
+    assert git("rev-parse", "develop") == base
 
 
 def watchdog():
@@ -300,7 +308,7 @@ def test_scan_worktree(queue):
 
 
 def test_repair_and_history(queue, monkeypatch):
-    subprocess.run(["git", "init"], check=True)
+    subprocess.run(["git", "init", "-b", "develop"], check=True)
     queue.write_text("---\nstatus: changes\ncoder: gemini\nround: 2\n---\n")
     subprocess.run(["git", "add", queue], check=True)
     subprocess.run(
@@ -338,3 +346,116 @@ else:
     Path("runs/coders.json").unlink()
     loop.run(1, 5)
     assert loop.read("status.json")["status"] == "done"
+
+
+def claim_first(queue, monkeypatch):
+    subprocess.run(["git", "init", "-b", "develop"], check=True)
+    subprocess.run(["git", "add", queue], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=a@b",
+            "commit",
+            "-m",
+            "base",
+        ],
+        check=True,
+    )
+    monkeypatch.setattr(loop, "invoke", lambda *_: "crash")
+    loop.run(1, 5)
+    assert (
+        subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
+        == "feature/001-test"
+    )
+
+
+def test_claim_feature(queue, monkeypatch):
+    claim_first(queue, monkeypatch)
+
+
+def test_next_claim_waits_for_merge(queue, monkeypatch):
+    claim_first(queue, monkeypatch)
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=a@b", *args],
+            text=True,
+        ).strip()
+
+    queue.with_name("002-next.md").write_text(queue.read_text())
+    queue.write_text(queue.read_text().replace("todo", "done"))
+    git("add", "docs")
+    git("commit", "-m", "GO")
+    git("update-ref", "refs/remotes/origin/develop", "develop")
+    loop.run(1, 5)
+    assert git("branch", "--show-current") == "feature/001-test"
+    git("update-ref", "refs/remotes/origin/develop", "HEAD")
+    loop.run(1, 5)
+    assert git("branch", "--show-current") == "feature/002-next"
+    assert git("rev-parse", "HEAD") == git("rev-parse", "origin/develop")
+
+
+@pytest.mark.parametrize("case", ["pass", "missing", "self", "fail", "moved", "auth"])
+def test_feature_publish(queue, tmp_path, monkeypatch, case):
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("CASE", case)
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "a@b")
+    queue.write_text(queue.read_text() + "# Sample title\n")
+    Path("Makefile").write_text("check:\n\ttest ! -e dirty && test ! -e fail\n")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("branch", "develop")
+    git("clone", "--bare", ".", "remote.git")
+    git("remote", "add", "origin", str(tmp_path / "remote.git"))
+    git("switch", "-c", "feature/001-test")
+    if case == "fail":
+        Path("fail").touch()
+        git("add", "fail")
+    git("commit", "--allow-empty", "-m", "work", "-m", "Coded-By: codex")
+    git("commit", "--allow-empty", "-m", "repair", "-m", "Coded-By: claude")
+    if case != "missing":
+        reviewer = "codex" if case == "self" else "gemini"
+        git("commit", "--allow-empty", "-m", "GO", "-m", f"Reviewed-By: {reviewer}")
+    tip = git("rev-parse", "HEAD")
+    Path("dirty").touch()
+    Path("tools").mkdir()
+    for name in ("publish.sh", "notify.sh"):
+        (Path("tools") / name).write_bytes((ROOT / "tools" / name).read_bytes())
+    Path("gh").write_text("""#!/bin/sh
+echo "$@" >> calls
+case "$1 $2" in
+    "auth status") test "$CASE" != auth ;;
+    "repo view") echo https://example.invalid/repo ;;
+    "pr list") if test -f opened; then echo 42; fi ;;
+    "pr create") touch opened; echo https://example.invalid/repo/pull/42 ;;
+    "pr view") if test "$CASE" = moved; then echo stale; else git rev-parse HEAD; fi ;;
+    "pr merge"|"pr comment") exit 0 ;;
+    *) exit 1 ;;
+esac
+""")
+    Path("gh").chmod(0o755)
+    for _ in range(2):
+        subprocess.run(["bash", "tools/publish.sh"], check=True)
+    calls = Path("calls").read_text()
+    if case == "auth":
+        assert "pr " not in calls
+        assert "gh" in Path("runs/alerts.log").read_text()
+        return
+    assert git("--git-dir=remote.git", "rev-parse", "feature/001-test") == tip
+    assert calls.count("pr create") == 1
+    assert "--base develop" in calls and "Sample title" in calls and queue.name in calls
+    assert ("pr merge" in calls) == (case == "pass")
+    if case == "pass":
+        assert f"--match-head-commit {tip}" in calls and "--merge" in calls
+    if case in ("fail", "pass"):
+        assert "pr comment" in calls and tip in calls and case in calls

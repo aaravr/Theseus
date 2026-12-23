@@ -3,7 +3,7 @@
 Any agent can drive Theseus from this file alone. You need no other conversation and no one's permission. If the person running you says "continue", do the next thing below.
 
 ## Branches
-- All work happens on **`develop`**. Never commit to, merge into or push `main` yourself.
+- All increments target **`develop`** through feature pull requests. Never commit to, merge into or push `main` yourself.
 - `main` holds only fully tested, reviewed code. `tools/publish.sh` (cron, no model) promotes a `develop` commit to `main` only after it re-runs `make check` itself on that exact commit, in a clean checkout, and finds a `Reviewed-By` from a provider other than the coder.
 
 ## Feature branches and merge requests (user rule, 2026-12-23)
@@ -38,7 +38,7 @@ Take the lowest-numbered increment that isn't `done`. If none is left, act as **
 ## Hard rules
 - No private-project code, data or credentials, ever. Theseus is public.
 - No secrets in files or commits. `make check` scans for them.
-- Don't push yourself. `tools/publish.sh` pushes `develop` from cron, and promotes it to `main` only as described under Branches.
+- Don't push yourself. `tools/publish.sh` pushes feature branches and `develop` from cron, and promotes it to `main` only as described under Branches.
 - To stop safely, leave the tree committed and the increment's status accurate. The next agent continues from git alone.
 
 ## Commands to run another agent headless (from the repository root)
@@ -51,18 +51,20 @@ A standard prompt: `Follow OPERATING.md in this repository. Continue as <role>.`
 
 ## Commits with read-only .git
 When the sandbox cannot write Git metadata, work in a temporary local clone
-on develop from the clean checkout. Use the original checkout's configured
+on the current feature branch from the clean checkout. Use the original checkout's configured
 name and email for each commit via Git's command-line configuration. Run
 checks in the clone with the checkout's .venv linked into it. Leave the
-original checkout clean or copy back the exact committed tree for handoff. From the clone, set BASE to the original develop
+original checkout clean or copy back the exact committed tree for handoff. From the clone, set BASE to the original feature branch
 SHA and RUNS to the original checkout's absolute runs directory, then run:
 
 ```sh
-git bundle create "$RUNS/develop.bundle.tmp" "^$BASE" refs/heads/develop
-mv "$RUNS/develop.bundle.tmp" "$RUNS/develop.bundle"
+ref=$(git symbolic-ref HEAD)
+case "$ref" in refs/heads/feature/*) ;; *) exit 1 ;; esac
+git bundle create "$RUNS/feature.bundle.tmp" "^$BASE" "$ref" &&
+    mv -n "$RUNS/feature.bundle.tmp" "$RUNS/feature.bundle"
 ```
 
 The coordinator verifies this single-branch bundle before selecting work
-and after each agent exits. It accepts only a fast-forward on develop and
+and after each agent exits. It accepts only a fast-forward on the checked-out feature branch and
 removes the bundle after success. A refused bundle stays in place and
 stops dispatch. Do not overwrite a pending bundle.

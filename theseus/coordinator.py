@@ -86,20 +86,56 @@ def beat(result="", provider=""):
     return path, fields
 
 
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def resume_develop():
+    # The publisher fetches origin. Only follow a merge that includes our tip.
+    if not git("branch", "--show-current").startswith("feature/"):
+        return
+    remote = "refs/remotes/origin/develop"
+    if not git("for-each-ref", "--format=%(objectname)", remote):
+        return
+    for ref in ("HEAD", "refs/heads/develop"):
+        if subprocess.run(
+            ["git", "merge-base", "--is-ancestor", ref, remote], check=False
+        ).returncode:
+            return
+    if not git("status", "--porcelain", "--untracked-files=no"):
+        git("switch", "develop")
+        git("merge", "--ff-only", remote)
+
+
+def claim(path):
+    branch = f"feature/{path.stem}"
+    active = git("branch", "--show-current")
+    if active == branch:
+        return True
+    if active != "develop":
+        # Do not stack another increment on a feature awaiting merge.
+        return False
+    if git("branch", "--list", branch):
+        git("switch", branch)
+    else:
+        git("switch", "-c", branch, "develop")
+    return True
+
+
 def import_bundle():
-    bundle = RUNS / "develop.bundle"
+    if (RUNS / "develop.bundle").exists():
+        return False
+    bundle = RUNS / "feature.bundle"
     if not bundle.exists():
         return True
 
-    def git(*args):
-        return subprocess.check_output(["git", *args], text=True).strip()
-
     try:
-        if git("symbolic-ref", "HEAD") != "refs/heads/develop":
+        branch = git("symbolic-ref", "HEAD")
+        if not branch.startswith("refs/heads/feature/"):
             return False
         git("bundle", "verify", bundle)
         heads = git("bundle", "list-heads", bundle).split()
-        if len(heads) != 2 or heads[1] != "refs/heads/develop":
+        if len(heads) != 2 or heads[1] != branch:
             return False
         tip = heads[0]
         git("fetch", "--no-tags", "--no-write-fetch-head", bundle, heads[1])
@@ -130,11 +166,21 @@ def run(steps, timeout):
     if not import_bundle():
         beat("bundle refused")
         return
+    if steps and Path(".git").exists():
+        resume_develop()
     path, fields = beat()
     for _ in range(steps):
         status = fields["status"]
         if status in ("blocked", "done"):
             break
+        if Path(".git").exists():
+            if not claim(path):
+                beat("waiting for develop")
+                break
+            # An existing branch may have progressed since it was cut.
+            if current() != (path, fields):
+                path, fields = beat()
+                continue
         review = status in ("review", "proposed")
         history = read("coders.json")
         coders = history.setdefault(path.name, [])
