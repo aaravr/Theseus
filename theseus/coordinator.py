@@ -1,0 +1,171 @@
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+COMMANDS = {
+    "codex": ["codex", "exec", "-s", "workspace-write", "-C", "."],
+    "gemini": ["gemini", "--approval-mode", "yolo", "-p"],
+    "claude": ["claude", "--permission-mode", "acceptEdits", "-p"],
+    "qwen-local": ["codex", "exec", "-p", "local", "-s", "workspace-write", "-C", "."],
+}
+RUNS = Path("runs")
+
+
+def read(name):
+    path = RUNS / name
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save(name, data):
+    tmp = RUNS / (name + ".tmp")
+    tmp.write_text(json.dumps(data) + "\n")
+    tmp.replace(RUNS / name)
+
+
+def invoke(command, timeout):
+    try:
+        with subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        ) as proc:
+            try:
+                output, _ = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                return "timeout"
+    except OSError:
+        return "crash"
+    if not proc.returncode:
+        return "ok"
+    message = output[-4096:].lower()
+    if re.search(rb"quota|rate[ _-]?limit|\b429\b|resource_exhausted", message):
+        return "quota"
+    if re.search(
+        rb"unauthorized|authentication|invalid api key|\b401\b|login required", message
+    ):
+        return "auth"
+    return "crash"
+
+
+def current():
+    for path in sorted(Path("docs/increments").glob("[0-9][0-9][0-9]-*.md")):
+        header = path.read_text().split("---", 2)[1]
+        fields = dict(
+            line.split(": ", 1) for line in header.splitlines() if ": " in line
+        )
+        if fields["status"] != "done":
+            return path, fields
+    return None, {"status": "done"}
+
+
+def beat(result="", provider=""):
+    path, fields = current()
+    save(
+        "status.json",
+        dict(
+            fields,
+            increment=path.name if path else None,
+            heartbeat=datetime.now(UTC).isoformat(),
+            result=result,
+            provider=provider,
+        ),
+    )
+    return path, fields
+
+
+def run(steps, timeout):
+    RUNS.mkdir(exist_ok=True)
+    path, fields = beat()
+    for _ in range(steps):
+        status = fields["status"]
+        if status in ("blocked", "done"):
+            break
+        review = status in ("review", "proposed")
+        history = read("coders.json")
+        coders = history.setdefault(path.name, [])
+        if review and Path(".git").exists():
+            changes = subprocess.check_output(
+                ["git", "log", "-p", "--", str(path)], text=True
+            )
+            for name in re.findall(r"^\+coder: (\S+)", changes, re.MULTILINE):
+                if name not in coders:
+                    coders.append(name)
+        if fields.get("coder") and fields["coder"] not in coders:
+            coders.append(fields["coder"])
+        providers = read("providers.json")
+        now = datetime.now(UTC)
+        provider = next(
+            (
+                p
+                for p in COMMANDS
+                if not (review and p in coders)
+                and (
+                    p not in providers
+                    or datetime.fromisoformat(providers[p]["out_until"]) <= now
+                )
+            ),
+            None,
+        )
+        if not provider:
+            if review:
+                path.write_text(
+                    path.read_text().replace("status: " + status, "status: blocked", 1)
+                    + "\nBlocked because no eligible reviewer is available.\n"
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "commit",
+                        "-m",
+                        "Block review without an eligible provider",
+                        "--",
+                        str(path),
+                    ],
+                    check=False,
+                )
+            beat("no eligible provider")
+            break
+        if status == "review" and invoke(["make", "check"], timeout) != "ok":
+            beat("check failed")
+            break
+        if not review and provider not in coders:
+            coders.append(provider)
+        save("coders.json", history)
+        role = "reviewer" if review else "coder"
+        beat("running", provider)
+        result = invoke(
+            [
+                *COMMANDS[provider],
+                f"Follow OPERATING.md in this repository. Continue as {role}.",
+            ],
+            timeout,
+        )
+        if result in ("quota", "auth"):
+            providers = read("providers.json")
+            providers[provider] = {
+                "why": result,
+                "out_until": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+            }
+            save("providers.json", providers)
+        elif (
+            not review and result == "ok" and invoke(["make", "check"], timeout) != "ok"
+        ):
+            result = "check failed"
+        path, fields = beat(result, provider)
+        if result not in ("ok", "quota", "auth"):
+            break
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--steps", type=int, default=1)
+    parser.add_argument("--timeout", type=int, default=1200)
+    args = parser.parse_args()
+    run(args.steps, args.timeout)
