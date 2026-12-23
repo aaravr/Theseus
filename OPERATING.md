@@ -6,6 +6,12 @@ Any agent can drive Theseus from this file alone. You need no other conversation
 - All work happens on **`develop`**. Never commit to, merge into or push `main` yourself.
 - `main` holds only fully tested, reviewed code. `tools/publish.sh` (cron, no model) promotes a `develop` commit to `main` only after it re-runs `make check` itself on that exact commit, in a clean checkout, and finds a `Reviewed-By` from a provider other than the coder.
 
+## Feature branches and merge requests (user rule, 2026-12-23)
+- Every increment is coded on its own branch, `feature/<NNN-short-name>`, cut from `develop`.
+- The branch is pushed, and a pull request (merge request) is raised against `develop`.
+- The pull request is merged into `develop` only after an independent `VERDICT: GO` and a passing `make check` re-run by the harness on the branch tip.
+- `develop` reaches `main` only through the promotion rule under Branches.
+
 ## Who does what
 Roster order: **codex → gemini → claude → qwen-local** (the last only as the final fallback).
 - **Coder:** the first available provider in roster order. Available means not marked out in `runs/providers.json`.
