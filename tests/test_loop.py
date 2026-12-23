@@ -147,23 +147,95 @@ def test_publish_separate_trailers(tmp_path, monkeypatch, second_round):
             trailer,
         )
 
+    Path("Makefile").write_text("check:\n\ttest ! -e dirty && test ! -e fail\n")
+    git("add", "Makefile")
     commit("base")
     base = git("rev-parse", "HEAD")
     git("clone", "--bare", ".", "remote.git")
     git("remote", "add", "origin", str(tmp_path / "remote.git"))
+    git("switch", "-c", "develop")
+    Path("dirty").touch()
     Path("tools").mkdir()
     script = Path("tools/publish.sh")
     script.write_bytes((ROOT / script).read_bytes())
     commit("Coded-By: codex")
     if second_round:
         commit("Coded-By: claude")
+    subprocess.run(["bash", script], check=True)
+    assert git("--git-dir=remote.git", "rev-parse", "main") == base
+    assert git("--git-dir=remote.git", "rev-parse", "develop") == git(
+        "rev-parse", "HEAD"
+    )
     commit("Reviewed-By: codex")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == base
-    git("reset", "--soft", "HEAD~1")
+    assert "self-review" in Path("runs/publish.log").read_text()
+    Path("fail").touch()
+    git("add", "fail")
+    commit("Reviewed-By: gemini")
+    Path("fail").unlink()
+    subprocess.run(["bash", script], check=False)
+    assert git("--git-dir=remote.git", "rev-parse", "main") == base
+    assert git("rev-parse", "main") == base
+    git("add", "-u")
+    commit("Coded-By: codex")
     commit("Reviewed-By: gemini")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == git("rev-parse", "HEAD")
+
+    assert git("rev-parse", "main") == git("rev-parse", "HEAD")
+    git("switch", "-C", "develop", base)
+    commit("Coded-By: claude")
+    assert subprocess.run(["bash", script], check=False).returncode != 0
+    assert "diverged" in Path("runs/publish.log").read_text()
+
+
+@pytest.mark.parametrize("copied", [False, True])
+def test_bundle_import(tmp_path, monkeypatch, copied):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=test@example.invalid",
+                *args,
+            ],
+            text=True,
+        ).strip()
+
+    git("init", "-b", "develop")
+    Path(".git/info/exclude").write_text("runs/\n")
+    git("commit", "--allow-empty", "-m", "base")
+    Path("runs").mkdir()
+    bundle = "runs/develop.bundle"
+    git("switch", "-c", "other")
+    git("commit", "--allow-empty", "-m", "other")
+    git("switch", "develop")
+    Path("new").write_text("change")
+    git("add", "new")
+    git("commit", "-m", "change")
+    tip = git("rev-parse", "HEAD")
+    git("bundle", "create", bundle, "develop")
+    git("reset", "--hard", "other")
+    loop.run(0, 5)
+    assert git("rev-parse", "HEAD") == git("rev-parse", "other")
+    assert Path(bundle).exists()
+    git("reset", "--hard", "other~1")
+    if copied:
+        Path("new").write_text("unrelated")
+        loop.run(0, 5)
+        assert Path(bundle).exists()
+        assert Path("new").read_text() == "unrelated"
+        Path("new").write_text("change")
+    loop.run(0, 5)
+    assert git("rev-parse", "HEAD") == tip
+    assert Path("new").read_text() == "change"
+    assert not Path(bundle).exists()
 
 
 def watchdog():
