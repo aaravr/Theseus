@@ -4,11 +4,8 @@ Scope: `git diff 07c8eb4..HEAD` against `docs/increments/003-feature-branches-an
 
 ## make check
 
-NOT VERIFIED. `make check` failed in this worktree before running any test:
-`.venv/bin/python: No module named pytest` (the worktree's `.venv` has no
-packages). I could not install dependencies or call another interpreter from
-this session, so I did not see the tests pass. The coder must show a green
-`make check` on the next round. The findings below come from reading the diff.
+PASSED at 455cb1d once the worktree had a `.venv`: 33 tests passed, ruff clean, secret scan ran.
+(An earlier run in this round failed only because the worktree's `.venv` had no packages.)
 
 ## Findings
 
@@ -43,6 +40,14 @@ for this SHA.
 - No test covers a feature branch that is already merged (the early
   `is-ancestor` exit) or `diverged` remote branches.
 - The `auth` case verifies the alert text only by a loose `"gh"` substring.
+
+### 4. publish.sh trusts the Reviewed-By trailer without checking the verdict (important)
+Evidence: the merge gate accepts any commit whose `Reviewed-By` names a provider
+other than the coder. A review commit carrying the trailer with `VERDICT: CHANGES`
+would therefore pass. OPERATING.md intends the trailer to mean GO.
+Fix: the gate must read `docs/reviews/NNN-round<k>-<reviewer>.md` for the latest
+round and require its last line to be `VERDICT: GO`. Add a test where a CHANGES
+review with a Reviewed-By trailer is refused.
 
 ## What was checked and looks right
 - The coordinator imports `runs/feature.bundle` only onto a checked-out
