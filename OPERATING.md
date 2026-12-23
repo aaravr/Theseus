@@ -2,6 +2,10 @@
 
 Any agent can drive Theseus from this file alone. You need no other conversation and no one's permission. If the person running you says "continue", do the next thing below.
 
+## Branches
+- All work happens on **`develop`**. Never commit to, merge into or push `main` yourself.
+- `main` holds only fully tested, reviewed code. `tools/publish.sh` (cron, no model) promotes a `develop` commit to `main` only after it re-runs `make check` itself on that exact commit, in a clean checkout, and finds a `Reviewed-By` from a provider other than the coder.
+
 ## Who does what
 Roster order: **codex → gemini → claude → qwen-local** (the last only as the final fallback).
 - **Coder:** the first available provider in roster order. Available means not marked out in `runs/providers.json`.
@@ -28,7 +32,7 @@ Take the lowest-numbered increment that isn't `done`. If none is left, act as **
 ## Hard rules
 - No private-project code, data or credentials, ever. Theseus is public.
 - No secrets in files or commits. `make check` scans for them.
-- Don't push yourself. `tools/publish.sh` pushes from cron, and only when the last commit on `main` has a `Reviewed-By` trailer from a provider other than its coder.
+- Don't push yourself. `tools/publish.sh` pushes `develop` from cron, and promotes it to `main` only as described under Branches.
 - To stop safely, leave the tree committed and the increment's status accurate. The next agent continues from git alone.
 
 ## Commands to run another agent headless (from the repository root)
