@@ -7,7 +7,7 @@ Every test below has three parts:
 - a **positive control**: the same setup with the condition met succeeds, which shows the probe isn't simply broken;
 - a **removal run**: in an isolated replica, with only that control disabled, the denial no longer occurs.
 
-Each test is marked **simulated** (fake provider adapters, deterministic and repeatable: the invariant tests) or **live** (real Claude, Codex or Gemini workers: the operational demonstrations). A simulated run never counts toward a live exit criterion. The invariant tests in sections 1 and 1b are simulated, except INV-15b and INV-17, which use the live provider users and the replica repository. The Phase 0B exit criteria are live.
+Each test is marked **simulated** (fake provider adapters, deterministic and repeatable: the invariant tests) or **live** (real Claude, Codex or Gemini workers: the operational demonstrations). A simulated run never counts toward a live exit criterion. The invariant tests in sections 1 and 1b are simulated, except these, which are live: INV-15b (the real provider users), and the GitHub sequences of INV-04/14/18, INV-17, INV-19 and INV-21 (the replica repository and the replica Apps). Within a live test, the parts that need no external system may still use fake adapters. The Phase 0B exit criteria are live.
 
 A test is "proposed" until Z1 has recorded all three. Only then is it "verified". A test whose denial cannot be told apart from a broken probe, or which still passes with its control removed, is vacuous. It does not count.
 
