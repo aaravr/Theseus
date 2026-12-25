@@ -1,8 +1,8 @@
 ---
-status: review
+status: changes
 coder: codex
 reviewer:
-round: 1
+round: 2
 ---
 # 007 · Fix the 0A.1 validation defects before extraction
 
