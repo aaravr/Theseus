@@ -2,7 +2,7 @@
 status: proposed
 coder:
 reviewer:
-round: 3
+round: 9
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
@@ -77,6 +77,42 @@ After 008 is approved and installed, the runner runs on **PRs #1, #2, #3, #4 and
 - A changed head or base needs a fresh run.
 - The old bootstrap gate stays advisory permanently.
 - 007 stays blocked until Z0 decides.
+
+## 9. WSL2 identity acceptance (owner requirement on approval)
+
+Prove that no agent execution environment can act as `theseus-launcher`, or as root, through any of the routes below. Each test runs from a process as the agent's user, with no terminal, as Codex and Claude headless run today. Each has a denial, a positive control and a recorded reversal.
+
+**Found on 2026-12-25:** interop was on (`wsl.exe` executable, so `wsl.exe -u root` gives a root shell with no password), and the owner's user was in the `docker` group. Both are fixed under W2 and W4.
+
+**Production versus replica.** On Z0's workstation, the tests check only that the real denial controls are in force: denials and positive controls. Every reversal that would weaken sudo, PAM, polkit or another privileged control runs only in a disposable replica, which is a rootless Podman container with a minimal Ubuntu, sudo, PAM and polkit, and synthetic users `agent-sim`, `launcher-sim` and `owner-sim` with synthetic credentials. The replica is destroyed after each run. No production privileged configuration is ever changed to demonstrate a reversal.
+
+Each probe records a route-specific outcome: which error it got and from which call. A missing executable, an unreadable mount or an unrelated error does not count as a denial.
+
+| Test | Denial, from an agent process | Positive control | Reversal |
+|---|---|---|---|
+| W1 cached sudo | With a headless context seeded the same way an agent runs (no terminal, the owner's user), immediately after Z0 has used sudo: `sudo -n -u root true` and `sudo -n -u theseus-launcher true` both fail with "a password is required". The config sets `timestamp_timeout=0` and per-terminal timestamps, and has no `NOPASSWD` entries | Z0 at a terminal, with the password, succeeds for both | In the replica only: with a sudoers drop-in giving a non-zero timeout and `timestamp_type=global`, a headless context as `agent-sim` succeeds after `agent-sim` itself has used sudo at another terminal, with the same UID, as on the workstation. That shows the probe can see a cached grant |
+| W2 Windows interop | For known-present paths, checked to exist and be executable first (`wsl.exe`, `cmd.exe`, `powershell.exe`), execution fails with the interop-disabled error (`exec format error` or `binfmt` not registered). The config sets `[interop] enabled=false` and `appendWindowsPath=false`, then `wsl --shutdown` | A Linux binary runs | Recorded only, with nothing weakened: before interop is turned off, the same probe is run for all three: `wsl.exe -u theseus-launcher whoami` prints `theseus-launcher`, and `cmd.exe /c ver` and `powershell.exe -NoProfile -Command '$PSVersionTable.PSVersion'` (single-quoted, so the Linux shell passes it unexpanded) each print a version. After the change all three are re-run, which shows the denial comes from interop |
+| W3 Windows filesystem | The launcher's mirror, policy, image store and evidence live on ext4 under `/home/theseus-launcher`, mode 700. From an agent process, reading and writing each fails with "permission denied". The runner's path guard refuses any policy or executable under `/mnt/*` | The launcher reads its own files. The runner accepts a harmless fixture policy from its own ext4 path | In a test build of the runner, never the installed one: with only the path guard relaxed, the same harmless fixture, placed under a test directory standing in for `/mnt/f`, is accepted |
+| W4 container management | From an agent process, connecting fails to every privileged endpoint: `/var/run/docker.sock`, every other user's `/run/user/<uid>/podman/podman.sock` and `/run/user/<uid>/docker.sock`, and Docker or Podman TCP listeners on `localhost:2375`, `localhost:2376` and any port in the daemon configuration. The owner's user is not in the `docker` group. Docker Desktop's WSL integration stays off. `/run/user/<launcher uid>` is mode 700 | The launcher's own rootless Podman works | In the replica: a connectable inert substitute socket and TCP listener, owned by `agent-sim`, accept the same connection probe |
+| W5 other switches | For each installed tool, the route-specific denial: `su` (authentication failure), `pkexec` (polkit not authorised), `machinectl shell` (polkit or access denied) and `systemd-run --uid` (interactive authentication required). Tools that are not installed are recorded as absent | Z0, with the password at a terminal, succeeds for each installed tool, and `id -un` prints the target identity | In the replica only, per tool, through that tool's own control: for `su`, a PAM drop-in (`pam_succeed_if` for `agent-sim`) allows it; for `pkexec`, `machinectl` and `systemd-run`, a polkit rule granting `agent-sim` allows it. Tools the replica cannot run, such as `machinectl` without systemd inside it, are recorded as an **unverified reversal**, an explicit exception to the requirement above that every test have a reversal. Their production denial still stands. In every case the probe runs `id -un` as the switched command, and it counts only if that prints the environment's target identity: `theseus-launcher` or `root` on the workstation, `launcher-sim` or `root` in the replica. The replica is destroyed after its probes |
+
+Residual risk: processes on the Windows side, such as `\\wsl$` access or Windows-side tools, run outside WSL and are outside the threat model (contract §2). The owner's Windows account is part of Z0.
+
+Impact on Z0: with interop off, Windows programs can no longer be started from WSL. Docker Desktop's Windows `docker.exe` is one of them.
+
+**Workstation setup rules (owner):**
+- Existing WSL configuration is preserved. Only the `[interop]` keys are added or changed; other sections stay as they are.
+- Sudoers is changed only through `visudo -f`, which validates the file, never by overwriting it.
+- Lingering for `theseus-launcher` is deferred until operational scheduling (0B) needs it.
+
+## Mandatory conditions (owner, on approval)
+
+- 008 receipts are boundary revalidation receipts, not admission receipts.
+- The first assurance revision installed is **provisional** until the signed trust anchor exists (0A.6).
+- Candidate execution outside the boundary stays suspended.
+- `theseus-assurance` is inaccessible to every coding and reviewing agent.
+- Every deferred Phase 0A gate is mandatory before Phase 0A exits.
+- No autonomous scheduling until D11 and the Phase 0B invariants are verified.
 
 ## Not in scope
 
