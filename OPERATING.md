@@ -3,14 +3,9 @@
 Any agent can drive Theseus from this file alone. You need no other conversation and no one's permission. If the person running you says "continue", do the next thing below.
 
 ## Branches
-- All increments target **`develop`** through feature pull requests. Never commit to, merge into or push `main` yourself.
-- `main` holds only fully tested, reviewed code. `tools/publish.sh` (promotion gate) promotes a `develop` commit to `main` only after it re-runs `make check` itself on that exact commit, in a clean checkout, and finds a `Reviewed-By` from a provider other than the coder.
-
-## Feature branches and merge requests (user rule, 2026-12-23)
-- Every increment is coded on its own branch, `feature/<NNN-short-name>`, cut from `develop`.
-- The branch is pushed, and a pull request (merge request) is raised against `develop`.
-- The pull request is merged into `develop` only after an independent `VERDICT: GO` and a passing `make check` re-run by the harness on the branch tip.
-- `develop` reaches `main` only through the promotion rule under Branches.
+- Each increment uses a feature branch cut from `develop`. Agents return bundles only. Never push, merge or promote.
+- `tools/publish.sh` may push feature branches, open pull requests against `develop`, run gates and report. Only the owner merges or promotes to `main` after independent GO and passing checks on the exact tip.
+- Publisher and coordinator gates require `unshare -rn`, a fresh HOME, a clean environment and a private venv copy. D10 (missing format, pyright, shellcheck, pip-audit and expanded secret scanning gates) is deferred to 0A.4.
 
 ## Who does what
 Roster order: **codex → gemini → claude → qwen-local** (the last only as the final fallback).
@@ -28,19 +23,19 @@ When all increments are done, act as **planner**: draft the next 1–3 briefs fr
 ## Coding an increment (you are the coder)
 1. Set `status: coding`, `coder: <you>`, then commit.
 2. Write the tests first, then the code. Keep the change small: one increment, one purpose.
-3. Run `make check`. It must pass. Never weaken or delete a test, a check or this file to make it pass.
+3. Run `python3 tools/gate.py .` for isolated `make check`. It must pass. Never weaken or delete a test, a check or this file to make it pass.
 4. Commit with the trailer `Coded-By: <you>`, then set `status: review`. Don't change the git user: the repository is configured for "Raghu". Never add `Co-Authored-By` lines; include `AI-Assisted-By` and the trailer for your role on each commit.
 
 ## Reviewing an increment (you are the reviewer, from a fresh session)
-1. Edit only the review report and brief. Do not edit code. Read only the brief, `git diff <base>..HEAD` and the output of `make check`, which you run yourself.
-2. Write `docs/reviews/NNN-round<k>-<you>.md`: findings, each with evidence, and the verdict last as `VERDICT: GO` or `VERDICT: CHANGES`.
-3. On GO: set `status: done`, `reviewer: <you>`, and commit with the trailer `Reviewed-By: <you>`.
+1. Edit only the review report and brief. Do not edit code. Read only the brief, `git diff <base>..HEAD` and the output of `make check`, which you run via `python3 tools/gate.py .`.
+2. Write `docs/reviews/NNN-round<k>-<you>.md`: include a line `Reviewed-Head: <full SHA of HEAD before review>`, findings with evidence, and the verdict last as `VERDICT: GO` or `VERDICT: CHANGES`.
+3. Make one review commit with `Reviewed-By: <you>`, changing only the report and brief front matter. On GO, set `status: done` and `reviewer: <you>`.
 4. On CHANGES: set `status: changes`, `round: k+1`. The coder fixes from the findings. After 2 CHANGES rounds, set `blocked`.
 
 ## Hard rules
 - No private-project code, data or credentials, ever. Theseus is public.
 - No secrets in files or commits. `make check` scans for them.
-- Don't push yourself. Only reviewed feature PRs may update `develop`. Keep the legacy publisher cron disabled while the script can push local `develop` directly.
+- Don't push yourself. Only reviewed feature PRs may update `develop`. Merging stays with the owner.
 - To stop safely, leave the tree committed and the increment's status accurate. The next agent continues from git alone.
 
 ## Commands to run another agent headless (from the repository root)
@@ -51,8 +46,8 @@ When all increments are done, act as **planner**: draft the next 1–3 briefs fr
 
 A standard prompt: `Follow OPERATING.md in this repository. Continue as <role>.`
 
-## Commits with read-only .git
-When the sandbox cannot write Git metadata, work in a temporary local clone
+## Bundle handoff for all agents
+Work in a temporary local clone
 on the current feature branch from the clean checkout. Use the original checkout's configured
 name and email for each commit via Git's command-line configuration. Run
 checks in the clone with the checkout's .venv linked into it. Leave the

@@ -27,6 +27,10 @@ publish_feature() (
     fi
 
     brief="docs/increments/${branch#feature/}.md"
+    if ! git cat-file -e "$sha:$brief" 2>/dev/null; then
+        number=${branch#feature/}
+        brief=$(git ls-tree -r --name-only "$sha" docs/increments | grep -E "^docs/increments/${number%%-*}-[^/]+[.]md$")
+    fi
     pr=$(gh pr list --head "$branch" --base develop --state open --json number --jq '.[0].number // empty')
     if [ -z "$pr" ]; then
         title=$(git show "$sha:$brief" | sed -n '/^# /{s/^# //p;q;}')
@@ -42,17 +46,18 @@ publish_feature() (
         codex|gemini|claude|qwen-local) ;;
         *) log "waiting for review of $branch"; exit 0 ;;
     esac
-    coders=$(git log --format='%(trailers:key=Coded-By,valueonly)' "origin/develop..$sha")
-    seen=false
-    while IFS= read -r coder; do
+    parent=$(git rev-parse "$sha^")
+    [ "$(git show -s --format=%P "$sha")" = "$parent" ] || stop "invalid review parents"
+    commits=$(git rev-list "refs/remotes/origin/develop..$parent")
+    [ -n "$commits" ] || stop "missing coder on $branch"
+    for commit in $commits; do
+        coder=$(git log -1 --format='%(trailers:key=Coded-By,valueonly)' "$commit")
         case "$coder" in
-            "") continue ;;
             "$reviewer") log "refused self-review on $branch"; exit 0 ;;
-            codex|gemini|claude|qwen-local) seen=true ;;
-            *) stop "unknown coder on $branch" ;;
+            codex|gemini|claude|qwen-local) ;;
+            *) stop "missing or unknown coder on $branch" ;;
         esac
-    done <<<"$coders"
-    $seen || exit 0
+    done
 
     increment=${branch#feature/}
     round=$(git show "$sha:$brief" | sed -n '2,/^---$/s/^round: //p')
@@ -63,6 +68,8 @@ publish_feature() (
         exit 0
     fi
 
+    python3 tools/review.py "$parent" "$sha" "$brief" "$review" || stop "invalid review on $branch"
+
     # Creation returns a URL, while subsequent listings return the PR number.
     failed="runs/failed-${pr##*/}-$sha"
     [ ! -f "$failed" ] || exit 0
@@ -70,11 +77,8 @@ publish_feature() (
     tmp=$(mktemp -d)
     trap 'git worktree remove --force "$tmp/check" || true; rmdir "$tmp"' EXIT
     git worktree add -q --detach "$tmp/check" "$sha"
-    if [ -d .venv ]; then
-        ln -s "$PWD/.venv" "$tmp/check/.venv"
-    fi
     result=failed
-    if make -C "$tmp/check" check; then result=passed; fi
+    if python3 tools/gate.py "$tmp/check"; then result=passed; fi
     log "check $result $sha"
     gh pr comment "$pr" --body "make check $result for $sha"
     if [ "$result" = failed ]; then
@@ -86,7 +90,7 @@ publish_feature() (
         alert "PR head changed for $branch"
         exit 1
     fi
-    gh pr merge "$pr" --merge --match-head-commit "$sha" --body "Reviewed-By: $reviewer"
+    log "ready for owner review: $pr at $sha"
 )
 
 branches=$(git for-each-ref --format='%(refname:strip=2)' refs/heads/feature/)
@@ -106,54 +110,3 @@ if [ -n "$branches" ]; then
         alert "$message"
     fi
 fi
-
-tip=$(git rev-parse refs/heads/develop)
-remote=refs/remotes/origin/develop
-if git show-ref --verify --quiet "$remote"; then
-    git merge-base --is-ancestor "$remote" "$tip" || stop "develop behind or diverged"
-fi
-git push -q origin "$tip:refs/heads/develop" || stop "develop push failed"
-
-base=$(git rev-parse refs/remotes/origin/main)
-local_main=$(git rev-parse refs/heads/main)
-git merge-base --is-ancestor "$base" "$tip" || stop "main diverged from develop"
-git merge-base --is-ancestor "$local_main" "$tip" || stop "local main diverged"
-[ "$base" != "$tip" ] || exit 0
-reviewer=$(git log -1 --format='%(trailers:key=Reviewed-By,valueonly)' "$tip")
-case "$reviewer" in
-    codex|gemini|claude|qwen-local) ;;
-    *) log "waiting for a single known reviewer"; exit 0 ;;
-esac
-seen=false
-commits=$(git rev-list "$base..$tip")
-for commit in $commits; do
-    coder=$(git log -1 --format='%(trailers:key=Coded-By,valueonly)' "$commit")
-    case "$coder" in
-        "") continue ;;
-        "$reviewer") log "refused self-review"; exit 0 ;;
-        codex|gemini|claude|qwen-local) seen=true ;;
-        *) log "unknown coder"; exit 0 ;;
-    esac
-done
-$seen || { log "missing coder"; exit 0; }
-
-tmp=$(mktemp -d)
-cleanup() {
-    git worktree remove --force "$tmp/check" || true
-    rmdir "$tmp"
-}
-trap cleanup EXIT
-git worktree add -q --detach "$tmp/check" "$tip"
-if [ -d .venv ]; then
-    ln -s "$PWD/.venv" "$tmp/check/.venv"
-fi
-log "checking $tip"
-make -C "$tmp/check" check || stop "check failed $tip"
-log "check passed $tip"
-worktrees=$(git worktree list --porcelain)
-if grep -qx "branch refs/heads/main" <<<"$worktrees"; then
-    stop "main is checked out"
-fi
-git update-ref refs/heads/main "$tip" "$local_main" || stop "cannot advance main"
-git push -q origin "$tip:refs/heads/main" || stop "main push failed"
-log "pushed $tip reviewed by $reviewer"

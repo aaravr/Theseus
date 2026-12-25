@@ -1,9 +1,11 @@
 import argparse
+import fcntl
 import json
 import os
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,6 +17,7 @@ COMMANDS = {
     "qwen-local": ["codex", "exec", "-p", "local", "-s", "workspace-write", "-C", "."],
 }
 RUNS = Path("runs")
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
 
 
 def read(name):
@@ -23,12 +26,58 @@ def read(name):
 
 
 def save(name, data):
-    tmp = RUNS / (name + ".tmp")
-    tmp.write_text(json.dumps(data) + "\n")
-    tmp.replace(RUNS / name)
+    atomic_write(RUNS / name, json.dumps(data) + "\n")
+
+
+def atomic_write(path, text):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+        tmp.write(text)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp.name, path)
+
+
+def availability():
+    try:
+        providers = read("providers.json")
+        until = {}
+        for name, record in providers.items():
+            stamp = datetime.fromisoformat(record["out_until"])
+            until[name] = stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
+        return providers, until
+    except (ValueError, TypeError, AttributeError, KeyError, OSError) as exc:
+        print(
+            f"Invalid providers.json, treating all as available: {exc}", file=sys.stderr
+        )
+        return {}, {}
+
+
+# Match complete diagnostic lines, including CLI failures that exit successfully.
+ERRORS = {
+    "codex": (
+        r"rate limit|quota exceeded|you.ve hit your usage limit.*|429 too many requests",
+        r"401 unauthorized|invalid api key provided.*|login required",
+    ),
+    "gemini": (
+        r"resource_exhausted.*|quota exceeded.*|you have exhausted your capacity.*",
+        r"unauthenticated.*|authentication required",
+    ),
+    "claude": (
+        r"rate_limit_error.*|you.ve hit your limit.*|429 .*rate.limit.*",
+        r"invalid api key.*|401 .*authentication_error.*|not logged in.*",
+    ),
+}
+ERRORS["qwen-local"] = ERRORS["codex"]
 
 
 def invoke(command, timeout):
+    gate = command == ["make", "check"]
+    provider = next(
+        (p for p, prefix in COMMANDS.items() if command[: len(prefix)] == prefix), None
+    )
+    worker = current()[0] if provider and command[-1].endswith("as coder.") else None
+    if gate:
+        command = [sys.executable, TOOLS / "gate.py", "."]
     try:
         with subprocess.Popen(
             command,
@@ -36,6 +85,8 @@ def invoke(command, timeout):
             stderr=subprocess.STDOUT,
             start_new_session=True,
         ) as proc:
+            if worker:
+                save("worker.json", {"increment": worker.name, "pid": proc.pid})
             try:
                 output, _ = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -43,16 +94,18 @@ def invoke(command, timeout):
                 return "timeout"
     except OSError:
         return "crash"
-    if not proc.returncode:
-        return "ok"
-    message = output[-4096:].lower()
-    if re.search(rb"quota|rate[ _-]?limit|\b429\b|resource_exhausted", message):
-        return "quota"
-    if re.search(
-        rb"unauthorized|authentication|invalid api key|\b401\b|login required", message
-    ):
-        return "auth"
-    return "crash"
+    if gate:
+        if proc.returncode:
+            print(output.decode(errors="replace"), file=sys.stderr)
+    else:
+        quota, auth = ERRORS[provider or "codex"]
+        for line in output[-4096:].decode(errors="replace").splitlines():
+            message = re.sub(r"^(?:api )?error: *", "", line.strip().lower())
+            if re.fullmatch(quota, message):
+                return "quota"
+            if re.fullmatch(auth, message):
+                return "auth"
+    return "crash" if proc.returncode else "ok"
 
 
 DISPATCHABLE = {"todo", "changes", "review"}
@@ -117,7 +170,7 @@ def resume_develop():
 def claim(path):
     branch = f"feature/{path.stem}"
     active = git("branch", "--show-current")
-    if active == branch:
+    if active == branch or active.startswith(f"feature/{path.name[:3]}-"):
         return True
     if active != "develop":
         # Do not stack another increment on a feature awaiting merge.
@@ -170,9 +223,38 @@ def import_bundle():
 
 def run(steps, timeout):
     RUNS.mkdir(exist_ok=True)
+    with (RUNS / "coordinator.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        dispatch(steps, timeout)
+
+
+def recover():
+    worker = read("worker.json")
+    if not worker:
+        return
+    try:
+        os.kill(worker["pid"], 0)
+    except ProcessLookupError:
+        path = Path("docs/increments") / Path(worker["increment"]).name
+        if path.is_file():
+            text = path.read_text()
+            header, sep, body = text.partition("\n---")
+            if sep and "status: coding" in header.splitlines():
+                atomic_write(
+                    path,
+                    header.replace("status: coding", "status: todo", 1) + sep + body,
+                )
+        (RUNS / "worker.json").unlink()
+
+
+def dispatch(steps, timeout):
     if not import_bundle():
         beat("bundle refused")
         return
+    recover()
     if steps and Path(".git").exists():
         resume_develop()
     path, fields = beat()
@@ -200,25 +282,23 @@ def run(steps, timeout):
                     coders.append(name)
         if fields.get("coder") and fields["coder"] not in coders:
             coders.append(fields["coder"])
-        providers = read("providers.json")
+        providers, until = availability()
         now = datetime.now(UTC)
         provider = next(
             (
                 p
                 for p in COMMANDS
                 if not (review and p in coders)
-                and (
-                    p not in providers
-                    or datetime.fromisoformat(providers[p]["out_until"]) <= now
-                )
+                and (p not in providers or until[p] <= now)
             ),
             None,
         )
         if not provider:
             if review:
-                path.write_text(
+                atomic_write(
+                    path,
                     path.read_text().replace("status: " + status, "status: blocked", 1)
-                    + "\nBlocked because no eligible reviewer is available.\n"
+                    + "\nBlocked because no eligible reviewer is available.\n",
                 )
                 subprocess.run(
                     [
@@ -243,6 +323,7 @@ def run(steps, timeout):
         prompt = "Follow OPERATING.md in this repository. "
         if review:
             prompt += "Edit only the review report and brief. Do not edit code. "
+        head = git("rev-parse", "HEAD") if review and Path(".git").exists() else None
         beat("running", provider)
         result = invoke(
             [
@@ -254,8 +335,24 @@ def run(steps, timeout):
         if not import_bundle():
             beat("bundle refused", provider)
             break
+        if not review:
+            recover()
+        if head and result == "ok":
+            report = (
+                f"docs/reviews/{path.name[:3]}-round{fields['round']}-{provider}.md"
+            )
+            if (
+                git("status", "--porcelain", "--untracked-files=no")
+                or git("log", "-1", "--format=%(trailers:key=Reviewed-By,valueonly)")
+                != provider
+                or subprocess.run(
+                    [sys.executable, TOOLS / "review.py", head, "HEAD", path, report],
+                    check=False,
+                ).returncode
+            ):
+                result = "crash"
         if result in ("quota", "auth"):
-            providers = read("providers.json")
+            providers, _ = availability()
             providers[provider] = {
                 "why": result,
                 "out_until": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
