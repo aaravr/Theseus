@@ -170,7 +170,7 @@ def resume_develop():
 def claim(path):
     branch = f"feature/{path.stem}"
     active = git("branch", "--show-current")
-    if active == branch or active.startswith(f"feature/{path.name[:3]}-"):
+    if active == branch:
         return True
     if active != "develop":
         # Do not stack another increment on a feature awaiting merge.
@@ -232,13 +232,23 @@ def run(steps, timeout):
 
 
 def recover():
-    worker = read("worker.json")
-    if not worker:
+    try:
+        worker = read("worker.json")
+    except (ValueError, OSError) as exc:
+        print(f"Cannot read worker.json: {exc}", file=sys.stderr)
+        return
+    if not isinstance(worker, dict):
+        return
+    pid = worker.get("pid")
+    name = worker.get("increment")
+    if type(pid) is not int or not 0 < pid < 2**31:
+        return
+    if not isinstance(name, str) or not re.fullmatch(r"[0-9]{3}-[^/\x00]+\.md", name):
         return
     try:
-        os.kill(worker["pid"], 0)
-    except ProcessLookupError:
-        path = Path("docs/increments") / Path(worker["increment"]).name
+        os.kill(pid, 0)
+    except (ProcessLookupError, PermissionError):
+        path = Path("docs/increments") / name
         if path.is_file():
             text = path.read_text()
             header, sep, body = text.partition("\n---")

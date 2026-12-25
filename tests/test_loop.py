@@ -652,6 +652,70 @@ def test_gate_refuses_missing_unshare(queue, monkeypatch):
         raise FileNotFoundError
 
     monkeypatch.setattr(subprocess, "run", unavailable)
+    monkeypatch.setattr(subprocess, "call", lambda *_a, **_kw: pytest.fail("gate ran"))
     with pytest.raises(SystemExit, match="unshare -rn unavailable"):
         gate.check(Path("."))
-    assert not Path("checked").exists()
+
+
+def test_recover_foreign_pid(queue, monkeypatch):
+    expected = queue.read_text().replace("round: 1", "round: 2")
+    queue.write_text(expected.replace("todo", "coding"))
+    Path("runs").mkdir()
+    loop.save("worker.json", {"increment": queue.name, "pid": 123})
+
+    def denied(pid, sig):
+        assert (pid, sig) == (123, 0)
+        raise PermissionError
+
+    monkeypatch.setattr(os, "kill", denied)
+    loop.recover()
+    assert queue.read_text() == expected
+    assert not Path("runs/worker.json").exists()
+
+
+@pytest.mark.parametrize(
+    "raw", [None, "{", "[1]", "{}", '{"pid":1}', '{"pid":0,"increment":"001-test.md"}']
+)
+def test_unusable_worker(queue, monkeypatch, raw):
+    original = queue.read_text().replace("todo", "coding")
+    queue.write_text(original)
+    Path("runs").mkdir()
+    if raw is not None:
+        Path("runs/worker.json").write_text(raw)
+    monkeypatch.setattr(os, "kill", lambda *_: pytest.fail("invalid worker"))
+    loop.recover()
+    assert queue.read_text() == original
+
+
+def test_failed_state_write(queue, monkeypatch):
+    Path("runs").mkdir()
+    loop.save("status.json", {"status": "todo"})
+
+    def fail_sync(fd):
+        raise OSError("sync failed")
+
+    monkeypatch.setattr(os, "fsync", fail_sync)
+    with pytest.raises(OSError, match="sync failed"):
+        loop.save("status.json", {"status": "coding"})
+    assert loop.read("status.json") == {"status": "todo"}
+
+
+def test_gate_network(queue):
+    if subprocess.run(["/bin/sh", "-c", "unshare -rn true"], check=False).returncode:
+        pytest.skip("unshare -rn unavailable")
+    namespace = os.readlink("/proc/self/ns/net")
+    Path("probe.py").write_text(f"""
+import os
+import socket
+
+assert os.readlink("/proc/self/ns/net") != {namespace!r}
+try:
+    socket.create_connection(("192.0.2.1", 443), timeout=1)
+except OSError as exc:
+    import errno
+    assert exc.errno in (errno.ENETUNREACH, errno.EPERM, errno.EACCES)
+else:
+    raise AssertionError("network connection succeeded")
+""")
+    Path("Makefile").write_text("check:\n\tpython3 probe.py\n")
+    assert loop.invoke(["make", "check"], 5) == "ok"
