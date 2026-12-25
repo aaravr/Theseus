@@ -2,7 +2,7 @@
 status: proposed
 coder:
 reviewer:
-round: 4
+round: 5
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
@@ -84,13 +84,15 @@ Prove that no agent execution environment can act as `theseus-launcher`, or as r
 
 **Found on 2026-12-25:** interop was on (`wsl.exe` executable, so `wsl.exe -u root` gives a root shell with no password), and the owner's user was in the `docker` group. Both are fixed under W2 and W4.
 
+Each probe records a route-specific outcome: which error it got and from which call. A missing executable, an unreadable mount or an unrelated error does not count as a denial.
+
 | Test | Denial, from an agent process | Positive control | Reversal |
 |---|---|---|---|
-| W1 cached sudo | `sudo -n true` fails, including immediately after Z0 has used sudo in another terminal. The config sets `timestamp_timeout=0` and per-terminal timestamps for the owner's user, and has no `NOPASSWD` entries | Z0 at a terminal, with the password, succeeds | With `timestamp_timeout` restored to its default in a test sudoers drop-in, the cached use succeeds. That shows the probe works |
-| W2 Windows interop | Running `/mnt/c/Windows/System32/wsl.exe`, `cmd.exe` or `powershell.exe` fails. The config sets `[interop] enabled=false` and `appendWindowsPath=false` in `/etc/wsl.conf`, then `wsl --shutdown` | A Linux binary runs | Recorded once, before the change: `wsl.exe -u theseus-launcher whoami` succeeds |
-| W3 Windows filesystem | Everything the launcher owns (mirror, policy, image store, evidence) lives on the Linux ext4 file system under `/home/theseus-launcher`, mode 700. Nothing on any `/mnt/*` drive is trusted, read as policy or executed by the runner. An agent can read nothing there and write nothing there | The launcher reads its own files | A probe file planted under `/mnt/f` as policy is refused by the runner's path check |
-| W4 container management | No Docker or Podman socket of any other user is reachable from an agent. The owner's user is not in the `docker` group. Docker Desktop's WSL integration stays off. `/run/user/<launcher uid>` is mode 700 | The launcher's own rootless Podman works | A substitute socket in a test directory is visible when mounted, which shows the probe works |
-| W5 other switches | `su`, `machinectl shell`, `pkexec` and `systemd-run --uid` to `theseus-launcher` or root all fail without a password | — | Recorded as covered by W1's password requirement |
+| W1 cached sudo | With a headless context seeded the same way an agent runs (no terminal, the owner's user), immediately after Z0 has used sudo: `sudo -n -u root true` and `sudo -n -u theseus-launcher true` both fail with "a password is required". The config sets `timestamp_timeout=0` and per-terminal timestamps, and has no `NOPASSWD` entries | Z0 at a terminal, with the password, succeeds for both | In a test sudoers drop-in with a non-zero timeout and a global timestamp (`timestamp_type=global`), the same seeded headless context succeeds. That shows the probe can see a cached grant |
+| W2 Windows interop | For known-present paths, checked to exist and be executable first (`wsl.exe`, `cmd.exe`, `powershell.exe`), execution fails with the interop-disabled error (`exec format error` or `binfmt` not registered). The config sets `[interop] enabled=false` and `appendWindowsPath=false`, then `wsl --shutdown` | A Linux binary runs | The same probe, recorded before the change while interop was enabled: `wsl.exe -u theseus-launcher whoami` prints `theseus-launcher`. After the change it is re-run, to show the denial comes from interop |
+| W3 Windows filesystem | The launcher's mirror, policy, image store and evidence live on ext4 under `/home/theseus-launcher`, mode 700. From an agent process, reading and writing each fails with "permission denied". The runner's path guard refuses any policy or executable under `/mnt/*` | The launcher reads its own files. The runner accepts a harmless fixture policy from its own ext4 path | Relaxing only the path guard: the same harmless fixture, placed under `/mnt/f`, is accepted |
+| W4 container management | From an agent process, connecting fails to every privileged endpoint: `/var/run/docker.sock`, every other user's `/run/user/<uid>/podman/podman.sock` and `/run/user/<uid>/docker.sock`, and Docker or Podman TCP listeners on `localhost:2375`, `localhost:2376` and any port in the daemon configuration. The owner's user is not in the `docker` group. Docker Desktop's WSL integration stays off. `/run/user/<launcher uid>` is mode 700 | The launcher's own rootless Podman works | A connectable inert substitute socket and TCP listener, owned by the agent's user, accept the same connection probe |
+| W5 other switches | For each installed tool, the route-specific denial: `su` (authentication failure), `pkexec` (polkit not authorised), `machinectl shell` (polkit or access denied) and `systemd-run --uid` (interactive authentication required). Tools that are not installed are recorded as absent | Z0, with the password at a terminal, succeeds for each installed tool | Per tool, a test polkit rule granting the agent's user is shown to allow the route, then removed |
 
 Residual risk: processes on the Windows side, such as `\\wsl$` access or Windows-side tools, run outside WSL and are outside the threat model (contract §2). The owner's Windows account is part of Z0.
 
