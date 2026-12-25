@@ -6,12 +6,11 @@ round: 1
 ---
 # 004 · Provenance trailers and the Theseus Bot identity
 
-Implement docs/COMMITS.md in the tooling.
+**Re-scoped after validation 0A.1** (`docs/reviews/0A1-validate-pr2-codex.md`). Enforcing provenance needs launch records, which the trusted runner provides in roadmap step 0A.4. This increment is therefore implemented inside 0A.4, not as a separate change to the bootstrap scripts.
 
-**Which commits are checked.** The coordinator classifies commits by the run it launched, never by the trailers being checked. Every commit in a bundle from a coder run (the range from the branch's previous tip to the bundle tip) is a coder commit, including claim and status commits. Every commit from a review run is a review commit.
-
-1. **Coder commits.** In this framework repository the coordinator keeps the repository's identity (Raghu Ethirajan) and requires `AI-Assisted-By` and `Coded-By` on every coder commit, and no `Reviewed-By`. In benchmark-project workspaces (the project adapter) it sets the author to `Theseus Bot <theseus-bot@noreply.theseus.invalid>` and requires Agent, Provider, Harness, Model, Run-ID, Increment and Coded-By. A bundle with any coder commit missing them is refused whole.
-2. **Review commits** may touch only `docs/reviews/**` and the brief's front matter, carry no `Coded-By`, and carry `Reviewed-By` only when the review file ends `VERDICT: GO`. Otherwise the bundle is refused.
-3. **Publish and merge** keep their checks on `Coded-By` and `Reviewed-By`, and refuse a merge where any branch commit has `Co-Authored-By`, or where a commit with neither `Coded-By` nor `AI-Assisted-By` lacks a GO review from a provider that did not write it.
-4. **No direct pushes.** `publish.sh` stops pushing `develop` directly: `develop` and `main` change only by merging pull requests, so GitHub branch protection can then be switched on.
-5. **Tests**, using temporary repositories, for each refusal, including a mixed bundle (one coder commit missing `Coded-By`), a review bundle that touches code, a CHANGES review carrying `Reviewed-By`, and a `Co-Authored-By` commit.
+What 0A.4 must do, for this brief:
+1. **INV-20.** Resolve every commit to its launch record. Refuse a missing record, and refuse a trailer that disagrees with its record. Tests cover a false claim, a missing record and a matching control.
+2. **INV-03.** Collect the launch-record providers for every commit reachable from the head and not from the base, merged side branches and earlier bundles included. Refuse a reviewer who appears in that set, and refuse an unknown author. Tests cover a merge of two providers' work, where a review by either author is refused and a review by a third provider succeeds.
+3. **INV-21.** Only Z1, through its Apps, pushes feature branches, opens pull requests and posts checks. Agents return bundles only. Only Z0 merges.
+4. **In benchmark workspaces,** Z1 sets the author to `Theseus Bot <theseus-bot@noreply.theseus.invalid>` and writes the Agent, Provider, Harness, Model, Run-ID, Increment and Coded-By trailers from the launch record.
+5. **Refuse any commit with `Co-Authored-By`.**

@@ -14,6 +14,8 @@ Theseus studies autonomous coding, so who or what wrote each change is part of t
 
 **Theseus Bot** is a git identity, not an agent or a GitHub account. It stands for the autonomous Theseus runtime when it builds a benchmark application, whichever model did the coding. The execution ledger records the actual provider, model, reviewer, checkpoints, verification and any substitutions. Workspaces set `user.name "Theseus Bot"` and `user.email "theseus-bot@noreply.theseus.invalid"`, a reserved domain that never routes. The framework repository itself is always committed under Raghu Ethirajan.
 
+**Trailers are provenance, not authority.** Who coded and who reviewed is decided by the launch records that the launcher (Z1 in `docs/architecture-contract.md`) keeps for every run. Z1 writes the trailers as a readable copy. Z1 refuses a commit that has no launch record, or whose trailer disagrees with it. Independence is checked against the providers of every commit reachable from the head and not from the base, merged side branches included. Agents return local git bundles only. Only Z1 pushes feature branches, opens pull requests and posts checks, and only Z0 merges.
+
 Rules:
 - Subjects follow Conventional Commits: `feat(scope): …`, `fix(…)`, `docs(…)`, `test(…)`, `chore(…)`.
 - Never use `Co-Authored-By`. Provenance trailers are plain text, not GitHub co-author attribution.
