@@ -55,7 +55,11 @@ def invoke(command, timeout):
     return "crash"
 
 
+DISPATCHABLE = {"todo", "changes", "review"}
+
+
 def current():
+    pending = None
     for path in sorted(Path("docs/increments").glob("[0-9][0-9][0-9]-*.md")):
         match = re.match(r"---\n(.*?)^---$", path.read_text(), re.MULTILINE | re.DOTALL)
         if not match:
@@ -66,9 +70,12 @@ def current():
         )
         if not fields.get("status"):
             return path, {"status": "blocked"}
-        if fields["status"] != "done":
+        if fields["status"] in DISPATCHABLE:
             return path, fields
-    return None, {"status": "done"}
+        # Keep unfinished work visible in the heartbeat when the queue is idle.
+        if fields["status"] != "done" and pending is None:
+            pending = path, fields
+    return pending or (None, {"status": "done"})
 
 
 def beat(result="", provider=""):
@@ -171,7 +178,7 @@ def run(steps, timeout):
     path, fields = beat()
     for _ in range(steps):
         status = fields["status"]
-        if status in ("blocked", "done"):
+        if status not in DISPATCHABLE:
             break
         if Path(".git").exists():
             if not claim(path):
@@ -181,7 +188,7 @@ def run(steps, timeout):
             if current() != (path, fields):
                 path, fields = beat()
                 continue
-        review = status in ("review", "proposed")
+        review = status == "review"
         history = read("coders.json")
         coders = history.setdefault(path.name, [])
         if review and Path(".git").exists():
@@ -233,11 +240,14 @@ def run(steps, timeout):
             coders.append(provider)
         save("coders.json", history)
         role = "reviewer" if review else "coder"
+        prompt = "Follow OPERATING.md in this repository. "
+        if review:
+            prompt += "Edit only the review report and brief. Do not edit code. "
         beat("running", provider)
         result = invoke(
             [
                 *COMMANDS[provider],
-                f"Follow OPERATING.md in this repository. Continue as {role}.",
+                f"{prompt}Continue as {role}.",
             ],
             timeout,
         )

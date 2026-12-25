@@ -404,6 +404,8 @@ def test_next_claim_waits_for_merge(queue, monkeypatch):
         "pass",
         "missing",
         "self",
+        "adjacent",
+        "side",
         "fail",
         "moved",
         "auth",
@@ -437,10 +439,16 @@ def test_feature_publish(queue, tmp_path, monkeypatch, case):
     if case == "fail":
         Path("fail").touch()
         git("add", "fail")
+    if case == "side":
+        git("switch", "-c", "repair")
     git("commit", "--allow-empty", "-m", "work", "-m", "Coded-By: codex")
-    git("commit", "--allow-empty", "-m", "repair", "-m", "Coded-By: claude")
+    if case == "side":
+        git("switch", "feature/001-test")
+        git("merge", "--no-ff", "repair", "-m", "merge", "-m", "Reviewed-By: gemini")
+    if case != "adjacent":
+        git("commit", "--allow-empty", "-m", "repair", "-m", "Coded-By: claude")
     if case != "missing":
-        reviewer = "codex" if case == "self" else "gemini"
+        reviewer = "codex" if case in ("self", "adjacent", "side") else "gemini"
         reviews = Path("docs/reviews")
         reviews.mkdir()
         (reviews / f"001-round1-{reviewer}.md").write_text("VERDICT: GO\n")
@@ -523,3 +531,16 @@ esac
     if case in ("fail", "pass"):
         assert calls.count("pr comment") == 1
         assert "pr comment" in calls and tip in calls and case in calls
+
+
+@pytest.mark.parametrize("skipped", ["blocked", "proposed", "coding", "unknown"])
+@pytest.mark.parametrize("eligible", ["todo", "changes", "review"])
+def test_queue_eligibility(queue, monkeypatch, skipped, eligible):
+    template = queue.read_text()
+    queue.write_text(template.replace("todo", skipped))
+    monkeypatch.setattr(loop, "invoke", lambda *args: pytest.fail("unexpected agent"))
+    loop.run(1, 1)
+    later = queue.with_name("002-next.md")
+    later.write_text(template.replace("todo", eligible))
+    path, fields = loop.current()
+    assert path == later and fields["status"] == eligible

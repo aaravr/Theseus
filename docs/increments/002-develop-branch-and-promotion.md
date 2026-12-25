@@ -6,6 +6,11 @@ round: 1
 ---
 # 002 · Separate `develop` and `main`; commits without operator help
 
+> **Superseded release instructions.** The direct pushes, develop bundle
+> imports and cron setup below are historical. Follow OPERATING.md for
+> feature branch imports, reviewed PRs into `develop` and promotion after
+> a clean re-test of the exact SHA.
+
 The user's rule (2026-12-23): work is pushed to a separate branch, and only fully tested code goes to `main`.
 
 1. **`tools/publish.sh`**, run by cron with no model involved:
