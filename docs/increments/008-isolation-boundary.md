@@ -2,51 +2,91 @@
 status: proposed
 coder:
 reviewer:
-round: 1
+round: 2
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
-Built in the private `theseus-assurance` repository. This brief is the plan, for independent review before any implementation.
+The plan, revised after `docs/reviews/008-plan-round1-codex.md`, for independent review before any implementation. Everything here is permanent: 0A.2 to 0A.4 extend it, never replace it.
 
-## Scope
+## 1. Where the code lives and who runs it
 
-1. **Runner.** A `gate` command in `theseus-assurance`, run on the host: `gate --repo <url> --sha <sha> --base <sha>`.
-2. **Exact-SHA export.** The runner keeps its own bare mirror (outside every agent worktree), fetches, checks that the SHA exists, and extracts `git archive <sha>` into a fresh temporary directory. No `.git`, no link back to any repository.
-3. **Disposable offline container (Z2a).** Rootless Podman, no daemon and no root-equivalent socket, with an image pinned by digest and built from a Containerfile in `theseus-assurance` whose tool versions are locked by hash. Each run gets a new container with:
-   - `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, and a non-root user;
-   - pids, memory and CPU limits;
-   - the source mounted read-only and copied into a tmpfs work directory;
-   - the approved policy directory mounted read-only;
-   - no host home, environment, socket or device mounts;
-   - a wall-clock deadline, after which the runner removes the container.
-4. **Approved commands only.** The gates come from `policy/gates.toml` in `theseus-assurance`: ruff with the policy config, pytest with plugin autoload disabled, and the secret scan copied from `tools/scan.py`. The candidate's `Makefile` is never run.
-5. **Receipts outside the candidate.** The runner writes one receipt per run, append-only and readable only by the owner, hash-chained to the previous receipt. It records:
-   - the candidate SHA, base SHA, assurance revision, policy digest and image digest;
-   - for each gate, the command, exit status, duration and output digests.
+- **Agents never touch `theseus-assurance`** (contract §8). The coder drafts the runner, policy and tests in `Theseus` under `drafts/assurance/`. That code is not secret. The independent reviewer reviews the final revision there. Z0 copies the approved revision into `theseus-assurance` and approves it with a signed tag (or, until 0A.6 provides signing, by merging there).
+- **One OS user for the runner, brought forward from 0A.3: `theseus-launcher`.** Its home directory holds the mirror, the approved policy, the image store (rootless Podman) and the evidence, none of which any other user can write. Per-provider agent users stay in 0A.3.
+- **Bootstrap use is manual and trusted.** Until 0A.4, only Z0 starts the runner, from Z0's own terminal (`sudo -u theseus-launcher gate …`, which needs Z0's password). It is never started by an agent or a timer.
 
-   The verdict comes only from exit statuses the runner observed. Any file the candidate writes is ignored.
-6. **Adversarial tests**, using disposable repositories and synthetic canary credentials, each with a positive control and a removal run:
+## 2. Exact-SHA source materialisation
 
-   | Test | Denial | Positive control | Removal run (one control changed in the argument builder, inside the test) |
-   |---|---|---|---|
-   | T1 git metadata | A candidate that writes `core.fsmonitor` or a hook into its "repository": no `.git` exists, and the disposable trusted repository is byte-identical afterwards | The same write succeeds against a plain writable mount | Mounting a checkout that has `.git`: the write lands, and the test fails |
-   | T2 host home | Reading a canary `hosts.yml` by absolute path fails | The canary is readable on the host | Bind-mounting home: the canary is read, and the test fails |
-   | T3 network | Connecting to a host listener started by the test fails | The host can connect to it | `--network=host`: it connects, and the test fails |
-   | T4 environment | A canary `GH_TOKEN` in the runner's environment is absent inside | It is present in the runner | Passing the host environment through: it appears, and the test fails |
-   | T5 forged result | A failing fixture with a no-op `Makefile` and a fake success file gets a FAIL receipt | A passing fixture gets a PASS receipt | Reading the candidate's result file: a false PASS, and the test fails |
-   | T6 privileged interfaces | No container socket, empty effective capabilities, no device access | — | `--privileged`: detected, and the test fails |
+1. The trusted repository URL and transport come from the runner's own configuration, never from candidate input.
+2. The mirror is a bare repository owned by `theseus-launcher`. Git runs with `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_NO_REPLACE_OBJECTS=1`. The runner fetches only the named head and base refs, then checks that the full commit IDs equal the intended head and base. A stale fetch, or a mismatch, fails.
+3. **No `git archive`, so no `.gitattributes` effects.** The runner reads `git ls-tree -r -z --full-tree <sha>` and writes each blob's raw bytes, from `git cat-file blob`, into a fresh directory. Before writing anything, it refuses: gitlinks (mode 160000); symlinks that are absolute or resolve outside the tree; any path component equal to `.git`, `..` or empty; case-folding or Unicode-normalisation collisions; and a total over a size bound. It never follows links on the host.
+4. It writes a manifest (path, mode, blob ID) and verifies the materialised tree against it before any gate runs.
+5. Fixtures (disposable repositories): an `export-ignore` or `export-subst` attribute has no effect; a replacement ref is ignored; a stale fetch is refused; each unsafe-path case is refused; an ordinary tree, dotfiles included, round-trips exactly.
 
-   Removal runs never touch real repositories or credentials.
-7. **Revalidation.** Once 008 is admitted, run the gates of PR #1, #3, #4 and the 007 head through the runner, and record the receipts. Each is re-reviewed by a provider that wrote none of it. 007 stays blocked: unblocking it is Z0's decision, informed by those results. Its own isolation code becomes advisory and superseded.
+## 3. Gates: one fresh container per gate
+
+- Each gate runs in its **own** new container from the approved image, by digest, with `--pull=never`.
+- The source is mounted **read-only** and never copied. Each gate gets its own private tmpfs for scratch and `/tmp`, with no shared writable cache. Settings: `PYTHONDONTWRITEBYTECODE=1`, and pytest's cache provider off.
+- Container settings: `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, a non-root user, pids, memory and CPU limits, an allowlisted environment, no host home, socket, device or inherited file-descriptor passthrough.
+- **Deadline.** It is enforced by the runner independently of the pipes. At the deadline the runner kills and removes the container, then checks that it is gone. Captured output is size-bounded.
+- **PASS only if** every gate in `policy/gates.toml` ran exactly once, exited normally with status 0, and its container was removed. A missing result, launch error, signal, timeout, output overflow or failed cleanup is FAIL.
+- **Tests:** a gate that mutates its view or writes late leaves the original bytes unchanged, which an independent manifest check confirms; a hanging gate with a descendant is killed and removed, and no process survives, while a timely control is unaffected; cleanup is verified on success, failure and timeout.
+
+## 4. Approved commands only
+
+- **pytest:** `python -I -m pytest -c /policy/pytest.ini --rootdir=/src --noconftest -p no:cacheprovider`, with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` and test roots from policy. Candidate `pytest.ini`, `pyproject.toml` settings, `conftest.py` and `addopts` have no effect. pytest is a **signal**: candidate Python can still exit its own process successfully. Behavioural acceptance belongs to Z2b, later.
+- **Ruff:** `ruff check --isolated`, with the rule set given on the command line from policy, so candidate config is ignored.
+- **Secret scan:** walks the manifest, not `git ls-files`, so no ignore rules apply.
+- **Fixtures:** for each gate, a failing fixture still fails for the same reason when it also carries hostile local configs, a no-op `Makefile` and a fake result file. A passing fixture passes.
+- **Deferred gates,** each mandatory before Phase 0A exit: format check, Pyright, Shellcheck and the frozen accepted suite (0A.4).
+
+## 5. Trust before the first run
+
+- **The image** is built by `theseus-launcher` from the approved Containerfile. It uses a base image pinned by digest and dependencies locked by hash. The build has no network beyond the pinned package sources, no candidate context, no home and no credentials. Only the resulting digest is run.
+- **The policy** mounted into a gate is the fixed, non-secret subset `policy/public/` of the approved revision: no private files, no links leading outside it, no nested mounts. The runner records its digest before the run and verifies that it is unchanged after.
+- **Tests:** a policy change attempted during a run is detected and fails the run; a canary outside `policy/public/` is unreadable from a gate.
+
+## 6. Adversarial tests
+
+These run only in an isolated replica setup: a synthetic home, an allowlisted environment, a private internal Podman network with a listener container, and inert substitute sockets and files. The real host home, environment, network and devices are never exposed to a weakened run. Each probe records four things externally: that it ran, the specific denial, a working positive control, and the reversal when exactly one control is removed. A crash, a skip or an unrelated error counts as nothing.
+
+| Test | Denial | Positive control | Removal (one control) |
+|---|---|---|---|
+| T1 git metadata | Through a linked gitdir pointing at a writable synthetic target, a candidate's `core.fsmonitor` or hook write cannot reach it. The target is byte-identical after a normal fetch preparation | The probe writes to a writable scratch path | Mount the linked gitdir and target: the write lands |
+| T2 home | A synthetic canary `hosts.yml` is unreadable by absolute path | Readable to the runner | Bind-mount the synthetic home |
+| T3 network | The listener on the internal network is unreachable | Reachable from a peer container on that network | Attach the gate to that network |
+| T4 environment | A canary token in the runner's environment is absent | Present in the runner | Pass that variable through |
+| T5 forged result | Covered by the §4 fixtures | — | Read the candidate's result file |
+| T6a socket | An inert substitute socket is absent | Present on the host side | Mount it |
+| T6b capabilities | Effective capabilities are 0 | A probe reads its capability set | Add one capability |
+| T6c devices | A substitute sensitive device or file is absent; `/dev/null` and `/dev/urandom` work | The ordinary pseudo-devices work | Mount the substitute |
+| T7 file descriptors | A canary descriptor held by the runner is not inherited | Readable in the runner | Preserve that descriptor |
+| T8 credential helper | A synthetic git credential helper in the synthetic home is unreachable | Configured in the synthetic home | Mount the synthetic home |
+
+Plus the §2 materialisation fixtures and the §3 and §4 fixtures.
+
+## 7. Receipts
+
+Each receipt is written by the runner, outside any container, into the evidence store owned by `theseus-launcher`, append-only and hash-chained. It binds: candidate SHA, base SHA, assurance revision, policy digest, image digest, toolchain-lock digest and brief digest (where a brief exists). The hidden-suite digest is recorded as "not applicable: Z2b not yet built". Each receipt is labelled **boundary revalidation receipt, not admission**. A receipt is void if any bound value changes.
+
+## 8. Revalidation
+
+After 008 is approved and installed, the runner runs on **PRs #1, #2, #3, #4 and the 007 head**, each with its current head and base.
+- Each is independently re-reviewed against its receipt by a provider that wrote none of it: Claude for #1, #3, #4 and 007's code; Codex or Gemini for #2. Authorship of 007 is checked from history.
+- A test that needs linked git metadata, or nested isolation, that Z2a doesn't offer is reported as a failure and resolved under review. The boundary is never relaxed.
+- Missing historical provenance is recorded as "not provable for history".
+- A changed head or base needs a fresh run.
+- The old bootstrap gate stays advisory permanently.
+- 007 stays blocked until Z0 decides.
 
 ## Not in scope
 
-The Z2b acceptance driver, per-provider OS users, the GitHub Apps, signed approvals and the launcher (0A.2 to 0B), and D11, which is fixed in 0B.
+The Z2b driver, per-provider users, GitHub Apps, automated signing, admission and the launcher (0A.2 to 0B). D11 is fixed in 0B.
 
 ## Roles
 
-By rotation, Claude (Opus) codes and Codex reviews. Until 008 passes, its own tests are run only by the runner against disposable fixtures, never against candidate code from other increments.
+By rotation, Claude (Opus) codes in `drafts/assurance/` and Codex reviews. Until 008 is installed, its tests run only by Z0's hand, against disposable fixtures.
 
-## Prerequisite from Z0
+## From Z0
 
-`sudo apt install podman uidmap slirp4netns`. Rootless Podman is preferred over Docker Desktop, whose daemon socket would be a root-equivalent host interface reachable by every process of the owner's user.
+1. `sudo apt install podman uidmap slirp4netns`.
+2. Create the `theseus-launcher` user. The command is given at implementation.

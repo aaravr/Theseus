@@ -18,14 +18,31 @@ This is the motivating case for INV-13, INV-15a and the non-vacuous test rule: a
 
 ## Exposure assessment (2026-12-25)
 
-Candidate code was executed outside any boundary several times. The operator (Claude Code, as the owner's user) ran `make check` on imported candidate commits for increments 001 to 007. Claude reviewers had `Bash(make:*)`. Codex ran checks inside its own sandbox, where `.git` is read-only and the network is off. Disabling unattended runs did not make exposure nil.
+**Scope.** This assessment covers what can be inspected now. It cannot establish everything that ran: transient files, the dependencies installed into the shared `.venv`, and any earlier hook that was later removed are all outside it.
 
-Checked, read-only:
-- **Trusted git metadata.** `theseus/.git/config` has only expected entries: the remote, branches, the user identity and the owner-set `sshCommand`. There are no hooks other than samples, and no `fsmonitor`, `hooksPath`, `includeIf`, alias or credential helper. No worktree has a `config.worktree`. There is no `~/.gitconfig` and no system config.
-- **Executed code.** Everything executed at gate time is in git history: one `Makefile` (5 lines, unchanged since 001), `tests/*.py` and `tools/*`, with no `conftest.py`, `sitecustomize` or `.pth`. A search of every added line on every branch found no network client except a connection to TEST-NET `192.0.2.1` in a network-block test. It found no access to `.ssh`, `~/.config/gh` or git internals outside test fixtures, and no persistence (`crontab`, shell profiles, systemd).
-- **Home directory.** Every sensitive file changed since 23 December is explained by known actions: generating the `theseus_push` key, `gh auth login`, Codex and Gemini sign-ins, and SSH `known_hosts`. There is no crontab and there are no systemd user units.
+**What ran, and as whom:**
+- **Claude Code, as the owner's user:** `make check` on imported candidate heads of 001, 002, 003 (both rounds), 005 (both rounds) and 007 (both rounds).
+- **Claude headless reviewers, as the owner's user, with `Bash(make:*)`:** 001 to 003, 005 and 007 round 1.
+- **Codex,** inside its own sandbox (read-only `.git`, network off), but able to read the filesystem.
 
-Conclusion: no evidence of tampering or exfiltration. A read of credentials leaves no trace, so it cannot be excluded. Recommended precaution, Z0's decision: rotate the `gh` OAuth token (`gh auth logout` then `gh auth login`) and the `theseus_push` SSH key.
+**Credentials accessible to those runs:**
+- the `gh` OAuth token (`~/.config/gh/hosts.yml`);
+- the `theseus_push` SSH key;
+- the provider sessions (`~/.codex/auth.json`, Claude's sign-in, and `~/.gemini` files).
+
+**Checked, read-only, on 2026-12-25:**
+- **Trusted git metadata.** It has only expected entries. There are no hooks other than samples, and no `fsmonitor`, `hooksPath`, `includeIf`, alias or credential helper. No worktree has a `config.worktree`. There is no global or system config.
+- **Committed code that ran at gate time.** One unchanged `Makefile`, `tests/*.py` and `tools/*`. There is no `conftest.py`, `sitecustomize` or `.pth`. No added line contains a network client, except a TEST-NET connection in a network-block test. None reaches for credentials or git internals outside test fixtures, and none sets up persistence.
+- **Home directory.** Every sensitive file changed since 23 December matches a known action. There is no crontab and there are no systemd user units.
+
+**Conclusion, within that scope:** no evidence of tampering or exfiltration. A credential read leaves no trace and cannot be excluded.
+
+**Z0's actions and decisions** (no secrets are recorded here):
+1. Check GitHub's security log (Settings → Security log) for unexpected activity since 23 December.
+2. **`gh` token:** revoke it on the server (Settings → Applications → Authorized OAuth Apps → GitHub CLI → Revoke), then sign in again. A local logout alone does not revoke it.
+3. **`theseus_push` key:** add a new key, then delete the old one in Settings → SSH keys, and confirm it is gone.
+4. **Provider sessions:** decide whether to sign out and back in to Codex, Claude and Gemini.
+5. Record each decision here.
 
 ## Containment
 
