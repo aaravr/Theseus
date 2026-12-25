@@ -51,7 +51,13 @@ Rules:
 | Replica Assurance | as Theseus Assurance | the replica only |
 | Replica Publisher | as Theseus Publisher | the replica only |
 
-  The required check on `develop` and `main` is `theseus-assurance`, with Theseus Assurance as its required source. Branch protection restricts merging to Z0, so neither App can merge. Z1 reads protection settings with a separate read-only token that Z0 issues (Administration read, Metadata read). No App is installed on `theseus-assurance`.
+  The required check on `develop` and `main` is `theseus-assurance`, with Theseus Assurance as its required source.
+
+  **Merging restricted to Z0, on a personal-account repository.** Two rulesets cover `develop` and `main`:
+  - **Ruleset A** has no bypass for anyone, Z0 included. It requires a pull request, the `theseus-assurance` check from Theseus Assurance, and branches up to date, and it blocks force pushes and deletion.
+  - **Ruleset B** restricts updates. Its only bypass is the repository-admin role, which is Z0. The Apps hold write access, not admin, so they cannot merge.
+
+  INV-17 proves this on the replica before production relies on it. If GitHub does not support it for personal accounts, the fallback is that Ruleset A also requires one approving review. Pull requests are opened by the Publisher App, so Z0 can approve them. That fallback would be recorded as an exception for Z0's approval. Z1 reads protection settings with a separate read-only token that Z0 issues (Administration read, Metadata read). No App is installed on `theseus-assurance`.
 - **Z0 merges.** Admission means Z1 posts a passing check. The merge into `develop`, and the promotion to `main`, stay Z0's actions until policy approved under section 8 says otherwise.
 
 ## 3. Repositories
@@ -143,7 +149,11 @@ An assurance-policy change is any change to `theseus-assurance`, to a protected 
 2. **Provenance of human work.** A commit with no launch record counts as human only if it is SSH-signed by a key in `allowed_signers`. Z1 records it as `human:<key fingerprint>`. When Z0 carries an agent's draft across from `drafts/assurance/`, the change names the draft's commit SHA, and Z1 keeps that draft's launch record as an author. That provider therefore cannot review it.
 3. **Independent review of the exact final SHA.**
    - Runner, gate and policy changes are not secret. A provider that wrote no part of them reviews the diff through Z1, which captures the verdict.
-   - The hidden suite is secret. Changes to it are never shown to an agent. Z0 reviews them, and Z0's review is that change's independent review. Z0 cannot be the independent reviewer of a hidden-suite change Z0 wrote; Z1 refuses it until a second human, whose key is in `allowed_signers` with the reviewer role (a separate key from Z0's), signs a review tag for that SHA. Z1 verifies the second human's tag and Z0's approval tag separately.
+   - The hidden suite is secret from every agent that codes or reviews a candidate it judges. In a solo setting, its independent review works by quarantine:
+     - **Agent-authored tests, the default.** Z1 launches a spec-only session. It receives only the increment's brief and the public contract, never the candidate or the repository, and writes the tests. Z0 reviews them; that review is independent, because Z0 did not write them. From the launch record, Z1 makes that author's provider ineligible to code or review any candidate for that increment. Z1 also shows the coder and the candidate reviewer only pass or fail per requirement, never the test content.
+     - **Z0-authored tests.** A quarantined spec-only agent session reviews them. Z1 then makes that reviewer's provider ineligible for that increment, in the same way.
+     - **A second human,** when one is available, may replace either review. That person's key is in `allowed_signers` with the reviewer role, separate from Z0's key, and Z1 verifies their signed review tag separately from Z0's approval tag.
+     - **The cost is one provider per increment.** With Claude, Codex and Gemini live, one writes or reviews the hidden tests, one codes and one reviews the candidate. With fewer eligible providers, the increment pauses (INV-25) rather than relax quarantine. Provider-side memory across sessions is outside the threat model and recorded as a residual risk.
    - Z0 opens pull requests in `theseus-assurance`. Agents may draft runner or policy changes only in `Theseus`, under `drafts/assurance/`, and Z0 carries them across.
 4. Z0 has signed an approval tag `approved/<revision>` for that exact revision, with the signing key named in `allowed_signers` at the **currently active** assurance revision. Each approved revision therefore authorises its successor.
 5. For a `Theseus` protected path, the approval tag lives in `theseus-assurance` and names the `Theseus` commit SHA.
