@@ -2,7 +2,7 @@
 status: proposed
 coder:
 reviewer:
-round: 3
+round: 4
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
@@ -77,6 +77,33 @@ After 008 is approved and installed, the runner runs on **PRs #1, #2, #3, #4 and
 - A changed head or base needs a fresh run.
 - The old bootstrap gate stays advisory permanently.
 - 007 stays blocked until Z0 decides.
+
+## 9. WSL2 identity acceptance (owner requirement on approval)
+
+Prove that no agent execution environment can act as `theseus-launcher`, or as root, through any of the routes below. Each test runs from a process as the agent's user, with no terminal, as Codex and Claude headless run today. Each has a denial, a positive control and a recorded reversal.
+
+**Found on 2026-12-25:** interop was on (`wsl.exe` executable, so `wsl.exe -u root` gives a root shell with no password), and the owner's user was in the `docker` group. Both are fixed under W2 and W4.
+
+| Test | Denial, from an agent process | Positive control | Reversal |
+|---|---|---|---|
+| W1 cached sudo | `sudo -n true` fails, including immediately after Z0 has used sudo in another terminal. The config sets `timestamp_timeout=0` and per-terminal timestamps for the owner's user, and has no `NOPASSWD` entries | Z0 at a terminal, with the password, succeeds | With `timestamp_timeout` restored to its default in a test sudoers drop-in, the cached use succeeds. That shows the probe works |
+| W2 Windows interop | Running `/mnt/c/Windows/System32/wsl.exe`, `cmd.exe` or `powershell.exe` fails. The config sets `[interop] enabled=false` and `appendWindowsPath=false` in `/etc/wsl.conf`, then `wsl --shutdown` | A Linux binary runs | Recorded once, before the change: `wsl.exe -u theseus-launcher whoami` succeeds |
+| W3 Windows filesystem | Everything the launcher owns (mirror, policy, image store, evidence) lives on the Linux ext4 file system under `/home/theseus-launcher`, mode 700. Nothing on any `/mnt/*` drive is trusted, read as policy or executed by the runner. An agent can read nothing there and write nothing there | The launcher reads its own files | A probe file planted under `/mnt/f` as policy is refused by the runner's path check |
+| W4 container management | No Docker or Podman socket of any other user is reachable from an agent. The owner's user is not in the `docker` group. Docker Desktop's WSL integration stays off. `/run/user/<launcher uid>` is mode 700 | The launcher's own rootless Podman works | A substitute socket in a test directory is visible when mounted, which shows the probe works |
+| W5 other switches | `su`, `machinectl shell`, `pkexec` and `systemd-run --uid` to `theseus-launcher` or root all fail without a password | — | Recorded as covered by W1's password requirement |
+
+Residual risk: processes on the Windows side, such as `\\wsl$` access or Windows-side tools, run outside WSL and are outside the threat model (contract §2). The owner's Windows account is part of Z0.
+
+Impact on Z0: with interop off, Windows programs can no longer be started from WSL. Docker Desktop's Windows `docker.exe` is one of them.
+
+## Mandatory conditions (owner, on approval)
+
+- 008 receipts are boundary revalidation receipts, not admission receipts.
+- The first assurance revision installed is **provisional** until the signed trust anchor exists (0A.6).
+- Candidate execution outside the boundary stays suspended.
+- `theseus-assurance` is inaccessible to every coding and reviewing agent.
+- Every deferred Phase 0A gate is mandatory before Phase 0A exits.
+- No autonomous scheduling until D11 and the Phase 0B invariants are verified.
 
 ## Not in scope
 
