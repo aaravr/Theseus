@@ -2,7 +2,7 @@
 status: proposed
 coder:
 reviewer:
-round: 2
+round: 3
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
@@ -34,7 +34,7 @@ The plan, revised after `docs/reviews/008-plan-round1-codex.md`, for independent
 ## 4. Approved commands only
 
 - **pytest:** `python -I -m pytest -c /policy/pytest.ini --rootdir=/src --noconftest -p no:cacheprovider`, with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` and test roots from policy. Candidate `pytest.ini`, `pyproject.toml` settings, `conftest.py` and `addopts` have no effect. pytest is a **signal**: candidate Python can still exit its own process successfully. Behavioural acceptance belongs to Z2b, later.
-- **Ruff:** `ruff check --isolated`, with the rule set given on the command line from policy, so candidate config is ignored.
+- **Ruff:** `ruff check --isolated --no-respect-gitignore`, given the policy-selected Python files explicitly from the manifest rather than discovering them, with the rule set on the command line from policy. Candidate config files and ignore files (`.gitignore`, `.ignore`) have no effect. Fixture: a nested file with a violation, named in a sibling `.ignore`, still gets the same diagnostic.
 - **Secret scan:** walks the manifest, not `git ls-files`, so no ignore rules apply.
 - **Fixtures:** for each gate, a failing fixture still fails for the same reason when it also carries hostile local configs, a no-op `Makefile` and a fake result file. A passing fixture passes.
 - **Deferred gates,** each mandatory before Phase 0A exit: format check, Pyright, Shellcheck and the frozen accepted suite (0A.4).
@@ -42,8 +42,8 @@ The plan, revised after `docs/reviews/008-plan-round1-codex.md`, for independent
 ## 5. Trust before the first run
 
 - **The image** is built by `theseus-launcher` from the approved Containerfile. It uses a base image pinned by digest and dependencies locked by hash. The build has no network beyond the pinned package sources, no candidate context, no home and no credentials. Only the resulting digest is run.
-- **The policy** mounted into a gate is the fixed, non-secret subset `policy/public/` of the approved revision: no private files, no links leading outside it, no nested mounts. The runner records its digest before the run and verifies that it is unchanged after.
-- **Tests:** a policy change attempted during a run is detected and fails the run; a canary outside `policy/public/` is unreadable from a gate.
+- **The policy** given to a gate is the fixed, non-secret subset `policy/public/` of the approved revision: no private files, no links leading outside it, no nested mounts. Before launch, the runner materialises a snapshot from the approved assurance revision by the same raw-tree method as in section 2, verifies it against that revision's manifest, and makes it immutable: it is owned by `theseus-launcher`, has no write bits, and is bind-mounted with `:ro` into every gate. The same snapshot serves every gate in the run. A snapshot that differs from the approved revision is refused before any gate launches.
+- **Tests:** from inside a gate, an attempt to edit and then restore a policy file is denied, and the denial itself is recorded as evidence. A snapshot pre-altered on the host is refused before launch. A canary outside `policy/public/` is unreadable from a gate.
 
 ## 6. Adversarial tests
 
@@ -55,7 +55,7 @@ These run only in an isolated replica setup: a synthetic home, an allowlisted en
 | T2 home | A synthetic canary `hosts.yml` is unreadable by absolute path | Readable to the runner | Bind-mount the synthetic home |
 | T3 network | The listener on the internal network is unreachable | Reachable from a peer container on that network | Attach the gate to that network |
 | T4 environment | A canary token in the runner's environment is absent | Present in the runner | Pass that variable through |
-| T5 forged result | Covered by the §4 fixtures | — | Read the candidate's result file |
+| T5 forged result | Fixture A exits nonzero and writes a forged PASS file: verdict FAIL. Fixture B exits 0 and writes a forged FAIL file: verdict PASS. The verdict follows the exit status in both | Both fixtures run and their files exist | In the replica only, switch the verdict source from exit status to the result file: both verdicts reverse |
 | T6a socket | An inert substitute socket is absent | Present on the host side | Mount it |
 | T6b capabilities | Effective capabilities are 0 | A probe reads its capability set | Add one capability |
 | T6c devices | A substitute sensitive device or file is absent; `/dev/null` and `/dev/urandom` work | The ordinary pseudo-devices work | Mount the substitute |
