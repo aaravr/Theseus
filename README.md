@@ -40,3 +40,10 @@ PATH=/usr/local/bin:/usr/bin:/bin
 The watchdog uses the modification time of the atomic status file for
 the heartbeat. Alerts go to `runs/alerts.log`. External notification is
 a stub until a channel is selected.
+
+Keep the cron checkout on `develop` with a normal two-branch origin fetch
+configuration and leave `main` free of worktrees. The publisher locks
+`runs/publish.lock`, pushes develop, and checks reviewed commits in a
+detached worktree using the checkout's virtual environment. Check output
+and promotion decisions go to `runs/publish.log`. The coordinator imports
+sandbox commits as described in [OPERATING.md](OPERATING.md).
