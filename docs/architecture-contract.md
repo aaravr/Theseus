@@ -8,7 +8,17 @@ This contract binds every contributor, human or agent. The assurance harness enf
 
 Theseus is a provider-neutral, long-horizon coding framework. It decides who codes, who reviews and what is admitted. No large language model, local model or orchestration library is a mandatory dependency. No project-specific code, data or credentials enter this repository.
 
-## 2. Trust zones
+## 2. Threat model
+
+Phase 0 defends against the failures seen in practice, and their plausible escalations:
+- An agent, through error or reward-seeking, weakens a gate, skips or fakes a review, misstates its provenance, edits protected files, or self-certifies.
+- Candidate code that behaves differently under test, if a cheap signal of being tested is available to it.
+- A crash, quota exhaustion, a hang or a restart at any point.
+- Races between policy activation, publication and merge.
+
+It does not defend against a compromised workstation, a compromised GitHub account, or malicious provider software escaping its operating-system user. These are recorded residual risks. A control proposed beyond this model needs Z0's agreement.
+
+## 2b. Trust zones
 
 | Zone | Role | Holds | Never holds |
 |---|---|---|---|
@@ -16,13 +26,13 @@ Theseus is a provider-neutral, long-horizon coding framework. It decides who cod
 | Z1 Launcher and assurance controller | The standalone deterministic launcher (Phase 0B). Owns task state, provider selection, launch records, checkpoints, repair and failover counters, review dispatch, verification, admission and publication. No LLM is needed to run it | Its own OS user. A read-only deploy key for `theseus-assurance`. The Theseus Assurance App key (checks only). The Theseus Publisher App key (feature branches and pull requests only). The evidence store and the task state | Any execution of candidate code in its own process or user |
 | Z2a Candidate runtime | One candidate revision, inside a disposable container started by Z1 | A read-only candidate checkout. A read-only, non-secret policy configuration for the public gates | Network access. Credentials of any kind. The hidden acceptance suite. Write access to anything Z1 later trusts |
 | Z2b Trusted acceptance driver | Runs the hidden acceptance suite in its own container, outside the candidate. Drives the candidate only through a restricted black-box interface: the candidate's CLI, over a pipe that Z1 provides | The hidden suite, its private assertions and fixtures | Network access. Credentials. Imports of candidate code. Any channel to the candidate other than that pipe |
-| Z3 Coding and review agents | Claude, Codex, Gemini and optionally local Qwen. These are interchangeable workers, never supervisors. Each runs under a separate OS user from Z1, in its own sandbox and worktree | Its own provider session. Network egress only to that provider's endpoints | GitHub credentials or credential helpers, the App key, the deploy key, other providers' credentials, the Z0 signing key, access to `theseus-assurance` |
+| Z3 Coding and review agents | Claude, Codex, Gemini and optionally local Qwen. These are interchangeable workers, never supervisors. Each provider runs under its own OS user (`theseus-codex`, `theseus-claude`, `theseus-gemini`, `theseus-qwen`), never Z1's, in its own worktree | That provider's session only. Egress rules per OS user allow only that provider's endpoints (local Qwen: only the LM Studio address) | GitHub credentials or credential helpers, the App key, the deploy key, other providers' credentials, the Z0 signing key, access to `theseus-assurance` |
 | Z4 GitHub | Branch protection on `develop` and `main` | A required check whose source is the Theseus Assurance App. A required, up-to-date pull request. No direct pushes, no force pushes, no bypass list | — |
 
 Rules:
 - **Authority comes only from Z1's own observations.** Z1 starts each gate as a separate process, from a toolchain image pinned by digest, with commands and configuration from the approved revision. It records each exit status and an output digest itself. Nothing a candidate writes, such as a result file, a log or a commit trailer, is evidence.
 - **Candidate output is untrusted data.** The authoritative receipt is written by Z1 from what Z1 itself observed: exit statuses, timings, output digests, and Z2b's assertion results. Schema validation of anything a candidate produced is a parsing safeguard, not evidence.
-- **The hidden suite never enters Z2a.** Z2a is started identically for public gates, for acceptance and for ordinary use. Nothing in its environment, file system, arguments or timing tells it that it is under test. Z2b's inputs are generated per run and mixed with ordinary inputs, so test-aware behaviour has nothing to key on.
+- **The hidden suite never enters Z2a.** The candidate is always invoked the same way: through the same CLI entry point, over a pipe, in the same container image and mounts. This holds for public gates, for acceptance, and for the launcher's own ordinary use of Theseus. Z2b generates its inputs per run, in a varied order. Residual risk: a candidate could still infer a test from the content of the inputs themselves. That is recorded, not claimed solved. INV-16b measures it.
 - **Runtime bounds are enforced by Z1, not by code inspection.** Every worker, gate and verifier runs with a wall-clock deadline and a limit on attempts. When the deadline passes, Z1 kills the whole process group. Repair, recheck and failover counters live in Z1's durable state. AST checks on Theseus source are supplementary quality controls, not security boundaries.
 - **Policy is not secret, but its integrity is protected.** Z2a may read the public gate configuration and cannot change what Z1 runs. The hidden suite is secret, so it lives only in Z2b. Z2a sees only the inputs Z2b sends it, never the test code or the assertions.
 - **In-process tests are signals, not proof.** Tests that run inside Z2a (the candidate's own tests and the frozen accepted suite) can be subverted by candidate code, for example through `conftest.py` or `sitecustomize`. They run with plugin autoload disabled and the conftest search confined, to catch accidents. Trustworthy acceptance comes only from Z2b, which runs out of process.
@@ -32,7 +42,7 @@ Rules:
 ## 2a. Provenance and publication authority
 
 - **Provider identity is what Z1 launched,** never what an agent or a commit trailer claims. Z1 records the adapter, the binary path and digest, the model setting, and a digest of the account identity for each run. It binds that record to every commit the run produced. Trailers are written by Z1 as a readable copy.
-- **Only Z1 publishes.** The Theseus Publisher App pushes `feature/*` branches and opens pull requests: Contents write, limited by rules to `feature/*`, and Pull requests write. The Theseus Assurance App publishes the check: Checks write. Neither App can push `develop` or `main`. Neither is installed on `theseus-assurance`.
+- **Only Z1 publishes.** The Theseus Publisher App pushes `feature/*` branches and opens pull requests: Contents write, limited by rules to `feature/*`, and Pull requests write. It is not allowed to merge: branch protection restricts merges into `develop` and `main` to Z0. The Theseus Assurance App posts one check run named `theseus-assurance`, which is the required check on `develop` and `main` with that App as its required source. It has Checks write only. Neither App is installed on `theseus-assurance`. Z1 reads live protection settings with a separate read-only token that Z0 issues (Administration read, Metadata read). Removal runs use replica-only Apps installed only on the replica repository.
 - **Z0 merges.** Admission means Z1 posts a passing check. The merge into `develop`, and the promotion to `main`, stay Z0's actions until policy approved under section 8 says otherwise.
 
 ## 3. Repositories
@@ -85,15 +95,18 @@ Rules, each enforced from the point its target exists (section 6):
 3. Pyright on Python sources.
 4. Pytest on the candidate's tests and on the frozen accepted suite.
 5. Shellcheck on every shell script.
-6. A protected-path refusal check.
 
-**Phase 0, privileged checks.** These run outside Z2: dependency audit (pip-audit by Z1, against the candidate's lock file, using a snapshot of the vulnerability advisory database taken by Z1), and the hidden suite in Z2b.
+
+**Phase 0, decided by Z1 itself, outside any candidate execution:**
+- **Protected paths and frozen tests.** Z1 compares the trusted base tree with the head tree, including deletions and renames. A change to a protected path, or a deletion or loosening of a frozen test, is refused (or flagged for review, as section 7 describes). The frozen baseline is the accepted suite at the last admitted `develop` revision. A replacement takes effect only when it is admitted.
+- **Dependency audit.** pip-audit runs against the candidate's lock file treated as inert data, with a pinned advisory snapshot. No candidate build, install or setup hook ever runs under Z1.
+- **The hidden suite,** run in Z2b. Mandatory behaviour is checked there, out of process, so a candidate collection hook that suppresses an in-process test cannot hide a regression.
 
 **Activated when their targets exist:** Import Linter contracts once `src/theseus` exists; the AST gates once `domain` and `application` exist; a coverage floor once there is product code; Hypothesis state-machine properties once the domain state machine exists.
 
 **Per release:** mutation testing and duplicate-code detection. **Later:** a TLA+ model of admission and failover.
 
-Control-removal tests, which deliberately disable a control, are never part of a candidate's gates. They run in an isolated replica (section 9 of `execution-invariants.md`).
+Control-removal tests, which deliberately disable a control, are never part of a candidate's gates. They run in an isolated replica (section 3 of `execution-invariants.md`).
 
 ## 7. What remains semantic
 
@@ -103,11 +116,16 @@ SOLID, KISS, YAGNI, the soundness of abstractions, naming, and whether a test ch
 
 An assurance-policy change is any change to `theseus-assurance`, to a protected path in `Theseus`, to the expected protection settings, or to an exception. It is admitted only when all of the following hold:
 1. It is a pull request to the relevant repository.
-2. Z1 has a captured GO review of the exact final revision, from a provider that wrote no part of it. When Z0 wrote the change, any agent provider is eligible.
+2. **Independent review of the exact final SHA.**
+   - Runner, gate and policy changes are not secret. A provider that wrote no part of them reviews the diff through Z1, which captures the verdict.
+   - The hidden suite is secret. Changes to it are never shown to an agent. Z0 reviews them, and Z0's review is that change's independent review. Z0 cannot be the independent reviewer of a hidden-suite change Z0 wrote; Z1 refuses it, and records the change as an exception awaiting a second human reviewer.
+   - Z0 opens pull requests in `theseus-assurance`. Agents may draft runner or policy changes only in `Theseus`, under `drafts/assurance/`, and Z0 carries them across.
 3. Z0 has signed an approval tag `approved/<revision>` for that exact revision, with the signing key named in `allowed_signers` at the **currently active** assurance revision. Each approved revision therefore authorises its successor.
 4. For a `Theseus` protected path, the approval tag lives in `theseus-assurance` and names the `Theseus` commit SHA.
 
-Z1 activates a new assurance revision only after it checks rules 2 and 3. Before activating, it moves the check on every open pull request back to pending, so no merge can rely on the old policy once the new one is in force. If Z1 is offline, no revision changes, and no new check succeeds.
+Z1 activates a new assurance revision only after checking rules 1 to 3 at that moment. **The initial trust anchor** is the first revision, approved with a signed tag by Z0 using the key fingerprint recorded in this contract when it is approved.
+
+**Freshness.** One Z1 process holds a lock around activation, publication and every expiry sweep, so they never interleave. Each check run records the policy revision and exception set it was computed under. On activation, or when an exception expires, Z1 first marks pending every green `theseus-assurance` check its App posted under an older revision, on open and closed pull requests alike. Only then does it activate. Z1 rejects its own in-flight results computed under the old revision. GitHub's "require branches to be up to date" setting covers base movement. If Z1 is offline, no revision changes and no new check succeeds.
 
 Z1 compares GitHub's live protection settings with the expected settings in policy. On any drift it fails every check, until Z0 restores the settings or approves new ones.
 

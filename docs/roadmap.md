@@ -10,8 +10,8 @@ Goal: the controls in `execution-invariants.md` section 1 are in force and prove
 |---|---|---|
 | 0A.1 | Validate PRs #1 to #4 against the approved invariants (exit procedure, step 4). Fix the findings. | Existing reviews and tests |
 | 0A.2 | Extract the gate runner, the bundle import and the publish logic into `theseus-assurance`. Mark the copies in `Theseus` as advisory. | `tools/publish.sh`, `theseus/coordinator.py`, `tools/scan.py`, their tests |
-| 0A.3 | OS users and isolation. A `theseus-launcher` user (Z1) and a `theseus-agent` user (Z3), which holds the provider sessions. Disposable Docker containers for Z2a and Z2b, with `--network none`, read-only mounts and no credentials. Per-user egress rules for Z3. | Docker on D: |
-| 0A.4 | Gates launched and observed by Z1, the evidence store, receipt binding and recomputation. | The 003 exact-SHA re-test |
+| 0A.3 | OS users and isolation. A `theseus-launcher` user (Z1), and one user per provider (`theseus-codex`, `theseus-claude`, `theseus-gemini`, `theseus-qwen`), each holding only its own session. Disposable Docker containers for Z2a and Z2b, with `--network none`, read-only mounts and no credentials. Per-user egress rules for Z3. | Docker on D: |
+| 0A.4 | One manually invoked, bounded path inside Z1: launch a worker, capture its provenance and verdict, run and observe the gates, compare the trees, store bound evidence, publish the check. 0B schedules this same path; it does not build a second one. | The 003 exact-SHA re-test; the queue, cooldown and invocation code in `theseus/coordinator.py` (the import source is the per-run git bundle; authorship comes from launch records, not brief edits) |
 | 0A.5 | Z0 creates the Assurance and Publisher Apps (least privilege) and a replica repository, then sets branch protection. Z1 reads the settings back and detects drift. | — |
 | 0A.6 | Approval tags signed by Z0, `allowed_signers`, the protected-path refusal and exception expiry. | The 004 provenance rules |
 | 0A.7 | The Z2b acceptance driver, and the first hidden suite: Theseus's own CLI, through the black-box pipe. | — |
@@ -23,7 +23,7 @@ Goal: Claude Code is no longer the mandatory entry point. A deterministic launch
 
 | Step | What | Reuses |
 |---|---|---|
-| 0B.1 | The launcher: one Python process run by a systemd user timer under `theseus-launcher`. Durable task state in SQLite: brief, status, coder, reviewer, counters, checkpoints, provider cooldowns. It replaces the "who runs next" logic that today lives in my messages and in `OPERATING.md`. | `coordinator.py` queue, eligibility and import code, `runs/providers.json` |
+| 0B.1 | The launcher: the 0A.4 path, scheduled by one systemd timer under `theseus-launcher`. Durable task state in SQLite: brief, status, coder, reviewer, counters, checkpoints, provider cooldowns. It replaces the "who runs next" logic that today lives in my messages and in `OPERATING.md`. | `coordinator.py` queue, eligibility and import code, `runs/providers.json` |
 | 0B.2 | Provider adapters: one small module per CLI (`codex exec`, `claude -p`, `gemini -p`, `codex -p local`). Each takes a prompt and a worktree and returns an exit class: ok, semantic failure, quota, auth, timeout or crash. No adapter knows about another. A fake adapter is used for tests. | The commands in `OPERATING.md` |
 | 0B.3 | Deterministic selection, bounded repair and failover, runtime deadlines, and process-group kill. Quota or auth marks the provider out with a cooldown and moves on without spending a repair round. | The 001 counters, the roster order |
 | 0B.4 | Review dispatch: the reviewer is chosen from the launch records, never from trailers. Z1 captures the verdict. | The 003 review gate |
