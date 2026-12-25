@@ -1,8 +1,8 @@
 ---
-status: review
+status: changes
 coder: codex
 reviewer:
-round: 1
+round: 2
 ---
 # 005 · Fix what the retrospective review found
 
