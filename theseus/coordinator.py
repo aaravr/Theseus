@@ -4,6 +4,7 @@ import os
 import re
 import signal
 import subprocess
+import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -85,8 +86,50 @@ def beat(result="", provider=""):
     return path, fields
 
 
+def import_bundle():
+    bundle = RUNS / "develop.bundle"
+    if not bundle.exists():
+        return True
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    try:
+        if git("symbolic-ref", "HEAD") != "refs/heads/develop":
+            return False
+        git("bundle", "verify", bundle)
+        heads = git("bundle", "list-heads", bundle).split()
+        if len(heads) != 2 or heads[1] != "refs/heads/develop":
+            return False
+        tip = heads[0]
+        git("fetch", "--no-tags", "--no-write-fetch-head", bundle, heads[1])
+        git("merge-base", "--is-ancestor", "HEAD", tip)
+        git("diff", "--cached", "--quiet", "HEAD", "--")
+        if git("status", "--porcelain", "--untracked-files=normal"):
+            # A sandbox may have copied the finished tree back for handoff.
+            # Compare it using an isolated index before moving the branch.
+            with tempfile.TemporaryDirectory() as folder:
+                env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+                subprocess.run(["git", "read-tree", tip], env=env, check=True)
+                subprocess.run(["git", "diff", "--quiet", "--"], env=env, check=True)
+                if subprocess.check_output(
+                    ["git", "ls-files", "--others", "--exclude-standard"], env=env
+                ):
+                    return False
+            git("reset", "--mixed", tip)
+        else:
+            git("merge", "--ff-only", tip)
+        bundle.unlink()
+        return True
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def run(steps, timeout):
     RUNS.mkdir(exist_ok=True)
+    if not import_bundle():
+        beat("bundle refused")
+        return
     path, fields = beat()
     for _ in range(steps):
         status = fields["status"]
@@ -152,6 +195,9 @@ def run(steps, timeout):
             ],
             timeout,
         )
+        if not import_bundle():
+            beat("bundle refused", provider)
+            break
         if result in ("quota", "auth"):
             providers = read("providers.json")
             providers[provider] = {

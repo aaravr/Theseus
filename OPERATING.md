@@ -42,3 +42,21 @@ Take the lowest-numbered increment that isn't `done`. If none is left, act as **
 - Local Qwen: `codex exec -p local -s workspace-write -C . "<prompt>"` (needs LM Studio running)
 
 A standard prompt: `Follow OPERATING.md in this repository. Continue as <role>.`
+
+## Commits with read-only .git
+When the sandbox cannot write Git metadata, work in a temporary local clone
+on develop from the clean checkout. Use the original checkout's configured
+name and email for each commit via Git's command-line configuration. Run
+checks in the clone with the checkout's .venv linked into it. Leave the
+original checkout clean or copy back the exact committed tree for handoff. From the clone, set BASE to the original develop
+SHA and RUNS to the original checkout's absolute runs directory, then run:
+
+```sh
+git bundle create "$RUNS/develop.bundle.tmp" "^$BASE" refs/heads/develop
+mv "$RUNS/develop.bundle.tmp" "$RUNS/develop.bundle"
+```
+
+The coordinator verifies this single-branch bundle before selecting work
+and after each agent exits. It accepts only a fast-forward on develop and
+removes the bundle after success. A refused bundle stays in place and
+stops dispatch. Do not overwrite a pending bundle.
