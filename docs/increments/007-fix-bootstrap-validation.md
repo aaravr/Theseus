@@ -1,5 +1,5 @@
 ---
-status: review
+status: blocked
 coder: codex
 reviewer:
 round: 2
