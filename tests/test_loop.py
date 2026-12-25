@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -147,23 +148,102 @@ def test_publish_separate_trailers(tmp_path, monkeypatch, second_round):
             trailer,
         )
 
+    Path("Makefile").write_text("check:\n\ttest ! -e dirty && test ! -e fail\n")
+    git("add", "Makefile")
     commit("base")
     base = git("rev-parse", "HEAD")
     git("clone", "--bare", ".", "remote.git")
     git("remote", "add", "origin", str(tmp_path / "remote.git"))
+    git("switch", "-c", "develop")
+    Path("dirty").touch()
     Path("tools").mkdir()
     script = Path("tools/publish.sh")
     script.write_bytes((ROOT / script).read_bytes())
     commit("Coded-By: codex")
     if second_round:
         commit("Coded-By: claude")
+    subprocess.run(["bash", script], check=True)
+    assert git("--git-dir=remote.git", "rev-parse", "main") == base
+    assert git("--git-dir=remote.git", "rev-parse", "develop") == git(
+        "rev-parse", "HEAD"
+    )
     commit("Reviewed-By: codex")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == base
-    git("reset", "--soft", "HEAD~1")
+    assert "self-review" in Path("runs/publish.log").read_text()
+    Path("fail").touch()
+    git("add", "fail")
+    commit("Reviewed-By: gemini")
+    Path("fail").unlink()
+    subprocess.run(["bash", script], check=False)
+    assert git("--git-dir=remote.git", "rev-parse", "main") == base
+    assert git("rev-parse", "main") == base
+    git("add", "-u")
+    commit("Coded-By: codex")
     commit("Reviewed-By: gemini")
     subprocess.run(["bash", script], check=True)
     assert git("--git-dir=remote.git", "rev-parse", "main") == git("rev-parse", "HEAD")
+
+    assert git("rev-parse", "main") == git("rev-parse", "HEAD")
+    git("switch", "-C", "develop", base)
+    commit("Coded-By: claude")
+    assert subprocess.run(["bash", script], check=False).returncode != 0
+    assert "diverged" in Path("runs/publish.log").read_text()
+
+
+@pytest.mark.parametrize("copied", [False, True])
+def test_bundle_import(tmp_path, monkeypatch, copied):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=test@example.invalid",
+                *args,
+            ],
+            text=True,
+        ).strip()
+
+    git("init", "-b", "develop")
+    Path(".git/info/exclude").write_text("runs/\n")
+    git("commit", "--allow-empty", "-m", "base")
+    Path("runs").mkdir()
+    bundle = "runs/feature.bundle"
+    base = git("rev-parse", "develop")
+    git("switch", "-c", "other")
+    git("commit", "--allow-empty", "-m", "other")
+    git("switch", "-c", "feature/001-test", "develop")
+    Path("new").write_text("change")
+    git("add", "new")
+    git("commit", "-m", "change")
+    tip = git("rev-parse", "HEAD")
+    git("bundle", "create", bundle, "feature/001-test")
+    git("switch", "develop")
+    loop.run(0, 5)
+    assert Path(bundle).exists()
+    assert git("rev-parse", "HEAD") == base
+    git("switch", "feature/001-test")
+    git("reset", "--hard", "other")
+    loop.run(0, 5)
+    assert git("rev-parse", "HEAD") == git("rev-parse", "other")
+    assert Path(bundle).exists()
+    git("reset", "--hard", "other~1")
+    if copied:
+        Path("new").write_text("unrelated")
+        loop.run(0, 5)
+        assert Path(bundle).exists()
+        assert Path("new").read_text() == "unrelated"
+        Path("new").write_text("change")
+    loop.run(0, 5)
+    assert git("rev-parse", "HEAD") == tip
+    assert Path("new").read_text() == "change"
+    assert not Path(bundle).exists()
+    assert git("rev-parse", "develop") == base
 
 
 def watchdog():
@@ -228,7 +308,7 @@ def test_scan_worktree(queue):
 
 
 def test_repair_and_history(queue, monkeypatch):
-    subprocess.run(["git", "init"], check=True)
+    subprocess.run(["git", "init", "-b", "develop"], check=True)
     queue.write_text("---\nstatus: changes\ncoder: gemini\nround: 2\n---\n")
     subprocess.run(["git", "add", queue], check=True)
     subprocess.run(
@@ -266,3 +346,201 @@ else:
     Path("runs/coders.json").unlink()
     loop.run(1, 5)
     assert loop.read("status.json")["status"] == "done"
+
+
+def claim_first(queue, monkeypatch):
+    subprocess.run(["git", "init", "-b", "develop"], check=True)
+    subprocess.run(["git", "add", queue], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=a@b",
+            "commit",
+            "-m",
+            "base",
+        ],
+        check=True,
+    )
+    monkeypatch.setattr(loop, "invoke", lambda *_: "crash")
+    loop.run(1, 5)
+    assert (
+        subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
+        == "feature/001-test"
+    )
+
+
+def test_claim_feature(queue, monkeypatch):
+    claim_first(queue, monkeypatch)
+
+
+def test_next_claim_waits_for_merge(queue, monkeypatch):
+    claim_first(queue, monkeypatch)
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=a@b", *args],
+            text=True,
+        ).strip()
+
+    queue.with_name("002-next.md").write_text(queue.read_text())
+    queue.write_text(queue.read_text().replace("todo", "done"))
+    git("add", "docs")
+    git("commit", "-m", "GO")
+    git("update-ref", "refs/remotes/origin/develop", "develop")
+    loop.run(1, 5)
+    assert git("branch", "--show-current") == "feature/001-test"
+    git("update-ref", "refs/remotes/origin/develop", "HEAD")
+    loop.run(1, 5)
+    assert git("branch", "--show-current") == "feature/002-next"
+    assert git("rev-parse", "HEAD") == git("rev-parse", "origin/develop")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "pass",
+        "missing",
+        "self",
+        "adjacent",
+        "side",
+        "fail",
+        "moved",
+        "auth",
+        "merged",
+        "diverged",
+        "changes",
+        "absent",
+    ],
+)
+def test_feature_publish(queue, tmp_path, monkeypatch, case):
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("CASE", case)
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "a@b")
+    queue.write_text(
+        queue.read_text().replace("round: 1", "round: 2") + "# Sample title\n"
+    )
+    Path("Makefile").write_text("check:\n\ttest ! -e dirty && test ! -e fail\n")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("branch", "develop")
+    git("clone", "--bare", ".", "remote.git")
+    git("remote", "add", "origin", str(tmp_path / "remote.git"))
+    git("switch", "-c", "feature/001-test")
+    if case == "fail":
+        Path("fail").touch()
+        git("add", "fail")
+    if case == "side":
+        git("switch", "-c", "repair")
+    git("commit", "--allow-empty", "-m", "work", "-m", "Coded-By: codex")
+    if case == "side":
+        git("switch", "feature/001-test")
+        git("merge", "--no-ff", "repair", "-m", "merge", "-m", "Reviewed-By: gemini")
+    if case != "adjacent":
+        git("commit", "--allow-empty", "-m", "repair", "-m", "Coded-By: claude")
+    if case != "missing":
+        reviewer = "codex" if case in ("self", "adjacent", "side") else "gemini"
+        reviews = Path("docs/reviews")
+        reviews.mkdir()
+        (reviews / f"001-round1-{reviewer}.md").write_text("VERDICT: GO\n")
+        if case != "absent":
+            verdict = "CHANGES" if case == "changes" else "GO"
+            (reviews / f"001-round2-{reviewer}.md").write_text(
+                f"Review\nVERDICT: {verdict}\n"
+            )
+        git("add", "docs")
+        git("commit", "--allow-empty", "-m", "GO", "-m", f"Reviewed-By: {reviewer}")
+    tip = git("rev-parse", "HEAD")
+    if case == "merged":
+        git("branch", "-f", "develop", tip)
+        git("push", "origin", "develop")
+    if case == "diverged":
+        other = git("commit-tree", "main^{tree}", "-p", "main", "-m", "other")
+        git("push", "origin", f"{other}:refs/heads/feature/001-test")
+    Path("dirty").touch()
+    Path("tools").mkdir()
+    for name in ("publish.sh", "notify.sh"):
+        (Path("tools") / name).write_bytes((ROOT / "tools" / name).read_bytes())
+    Path("gh").write_text("""#!/bin/sh
+echo "$@" >> calls
+case "$1 $2" in
+    "auth status") test "$CASE" != auth ;;
+    "repo view") echo https://example.invalid/repo ;;
+    "pr list") if test -f opened; then echo 42; fi ;;
+    "pr create") touch opened; echo https://example.invalid/repo/pull/42 ;;
+    "pr view") if test "$CASE" = moved; then echo stale; else git rev-parse HEAD; fi ;;
+    "pr comment") exit 0 ;;
+    "pr merge")
+        set -e
+        while test "$#" -gt 0 && test "$1" != --body; do shift; done
+        merge=$(git commit-tree HEAD^{tree} -p develop -p HEAD -m Merge -m "$2")
+        git push origin "$merge:refs/heads/develop"
+        git branch -f develop "$merge" ;;
+    *) exit 1 ;;
+esac
+""")
+    Path("gh").chmod(0o755)
+    for _ in range(2):
+        subprocess.run(["bash", "tools/publish.sh"], check=True)
+    calls = Path("calls").read_text()
+    if case == "auth":
+        assert "pr " not in calls
+        assert (
+            "gh authentication unavailable, run gh auth login"
+            in Path("runs/alerts.log").read_text()
+        )
+        return
+    if case == "merged":
+        assert "pr " not in calls
+        assert not git("--git-dir=remote.git", "branch", "--list", "feature/*")
+        return
+    if case == "diverged":
+        assert "pr " not in calls
+        assert git("--git-dir=remote.git", "rev-parse", "feature/001-test") == other
+        assert "diverged feature/001-test" in Path("runs/publish.log").read_text()
+        return
+    assert git("--git-dir=remote.git", "rev-parse", "feature/001-test") == tip
+    assert calls.count("pr create") == 1
+    assert "--base develop" in calls and "Sample title" in calls and queue.name in calls
+    assert ("pr merge" in calls) == (case == "pass")
+    if case == "pass":
+        assert f"--match-head-commit {tip}" in calls and "--merge" in calls
+        merged = git("rev-parse", "develop")
+        assert git("rev-parse", "develop^2") == tip
+        assert git("--git-dir=remote.git", "rev-parse", "main") == merged
+    if case == "moved":
+        assert f"make check passed for {tip}" in calls
+        assert (
+            "PR head changed for feature/001-test"
+            in Path("runs/alerts.log").read_text()
+        )
+    if case in ("changes", "absent"):
+        assert "pr comment" not in calls
+    if case == "fail":
+        assert f"make check failed for {tip}" in calls
+        assert Path("runs/publish.log").read_text().count(f"check failed {tip}") == 1
+    if case in ("fail", "pass"):
+        assert calls.count("pr comment") == 1
+        assert "pr comment" in calls and tip in calls and case in calls
+
+
+@pytest.mark.parametrize("skipped", ["blocked", "proposed", "coding", "unknown"])
+@pytest.mark.parametrize("eligible", ["todo", "changes", "review"])
+def test_queue_eligibility(queue, monkeypatch, skipped, eligible):
+    template = queue.read_text()
+    queue.write_text(template.replace("todo", skipped))
+    monkeypatch.setattr(loop, "invoke", lambda *args: pytest.fail("unexpected agent"))
+    loop.run(1, 1)
+    later = queue.with_name("002-next.md")
+    later.write_text(template.replace("todo", eligible))
+    path, fields = loop.current()
+    assert path == later and fields["status"] == eligible

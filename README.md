@@ -15,7 +15,7 @@ Projects plug in through a project adapter. Private projects live in their own r
 ## Bootstrap on Linux
 
 Install uv, Git, GNU Make and the provider CLIs. Authenticate the CLIs as
-the cron user. From the checkout run `uv venv --python 3.12`, then
+the account running the coordinator. From the checkout run `uv venv --python 3.12`, then
 `uv pip install --group dev` and `make check`. The scan checks tracked
 files for common credential patterns. Keep secrets outside the checkout.
 
@@ -24,19 +24,17 @@ agent calls. The default timeout is 1200 seconds per command. Quota and
 authentication failures put a provider on hold for one hour. Inspect
 `runs/status.json` and `runs/providers.json` for local state.
 
-Use `crontab -e` and replace the checkout path below. Include the CLI
-installation directories in cron's PATH. Create `runs` with `mkdir -p runs`
-before enabling the jobs. Publishing requires a configured origin and
-noninteractive Git authentication.
+## Release procedure
 
-```cron
-SHELL=/bin/bash
-PATH=/usr/local/bin:/usr/bin:/bin
-*/10 * * * * cd /path/to/theseus && flock -n runs/coordinator.lock .venv/bin/python -m theseus.coordinator
-*/10 * * * * cd /path/to/theseus && bash tools/publish.sh
-*/15 * * * * cd /path/to/theseus && sh tools/watchdog.sh
-```
+The old cron setup is superseded. Leave it disabled while
+`tools/publish.sh` can still push local `develop` directly.
 
-The watchdog uses the modification time of the atomic status file for
-the heartbeat. Alerts go to `runs/alerts.log`. External notification is
-a stub until a channel is selected.
+Feature PRs target `develop`. Merge only after an independent GO and a
+passing harness run of `make check` on the exact PR head. Before promoting
+`develop` to `main`, verify review independence across the full range since
+`main` and rerun `make check` in a clean worktree at the exact `develop`
+SHA. Promote only that tested SHA.
+
+The watchdog uses the status file's modification time for its heartbeat.
+Alerts go to `runs/alerts.log` and publisher decisions to `runs/publish.log`.
+See [OPERATING.md](OPERATING.md) for sandbox bundle handoff.
