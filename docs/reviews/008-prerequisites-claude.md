@@ -22,7 +22,7 @@ Date: 2026-12-26, 20:15 to 20:20 UTC. Verifier: claude (Opus). Context: an agent
 
 ## What Z0 needs to do or decide
 
-1. **F1:** say whether `openclaw-gateway` is yours and needed. If not, stop and disable it. If it is needed, it must not run as root or must not be reachable from agent processes. Until then, the boundary has an open route.
+1. **F1, Z0's decision (2026-12-26): leave it as it is for now.** `openclaw-gateway` stays running as root and reachable on localhost. This is a known open route around W1 to W5 and must be closed before 008's receipts are relied on.
 2. **W1:** run `sudo true` in your terminal, then tell me straight away, so I can repeat the probe with a fresh grant. Confirm the drop-in's content with `sudo cat /etc/sudoers.d/90-theseus-no-cache`.
 3. **W2 signature:** either amend the brief to accept the Windows-side refusal, or unregister the handler at boot (as root: `echo -1 > /proc/sys/fs/binfmt_misc/WSLInterop`, run from a boot unit) to get the expected `exec format error`.
 4. **W5 `pkexec`:** either amend the brief to accept "authentication required, no agent" as polkit's denial, or add a polkit rule that returns `no` for non-owner contexts.

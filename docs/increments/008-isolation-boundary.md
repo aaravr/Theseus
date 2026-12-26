@@ -1,8 +1,8 @@
 ---
-status: proposed
-coder:
+status: coding
+coder: claude
 reviewer:
-round: 9
+round: 1
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
