@@ -1,0 +1,16 @@
+You are Codex, the independent reviewer for the 008 remediation scope (ADR 0002, ADR 0007). Claude drafted the disposable Hyper-V verification VM procedure. This is round 1 of its review. Read OPERATING.md for format; Z0's overrides take precedence:
+
+STATIC REVIEW ONLY: you run in a read-only sandbox. Use read-only commands only (cat, sed, grep, git show/diff/log). No execution of repository code, tests, builds, make, Podman, PowerShell, Hyper-V or network. Edit nothing, commit nothing, change no status. Your final message is the review itself; the coordinator commits it verbatim as docs/reviews/vm-procedure-round1-codex.md.
+
+Context: Z0 has confirmed on the workstation after the restart that Microsoft-Hyper-V-All is Enabled and the vmms service is Running. That is the only execution fact you may assume.
+
+Under review: git diff fa6d225..0667e9b (docs/verification/vm-procedure.md, new). Against: ADR 0006 and ADR 0007 (Z0's decisions; check faithful implementation, not whether Z0 should have decided them), docs/increments/008-decomposition.md (sections 2-5 and 7), and your decomposition round-2 review docs/reviews/008-decomposition-round2-codex.md, specifically BLOCKING 1 (seal reproducibility), BLOCKING 2 (reviewed tree versus executed tree) and the protected-capture part of BLOCKING 4, which the draft claims to answer.
+
+Required:
+1. For each of decomposition-round-2 BLOCKING 1, BLOCKING 2 and the protected-capture part of BLOCKING 4, state RESOLVED, PARTLY RESOLVED or NOT RESOLVED by this procedure, with file:line evidence.
+2. Check the seal: isolation finalised before the manifest is recorded; host shares, integration services, enhanced session, clipboard and forwarded access excluded; network detached before seal and never reattached for a run; fresh transfer media attached once before checking; a stable, reproducible manifest and restore identity; checks performed and recorded by Z0, never attested by the runner or code under test.
+3. Check every command for correctness on Hyper-V and Ubuntu 22.04 as written (cmdlet names, parameters, ordering, Generation 2 and Secure Boot template, checkpoint type), and for any step that could leave a host mount, network path, production credential or shared clipboard in the sealed state.
+4. Check the run and evidence path: raw-tree comparison against the reviewed commit (paths, modes, bytes, attributes, Git objects needed by build checks), root-captured run records, synthetic credentials only, append-only evidence store, and whether any setup error, missing record or changed input could still yield credit.
+5. Scope: Hyper-V only; no new architecture beyond what ADR 0007 needs.
+
+Output: summary, a status table for item 1, then findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO approves the procedure as a document only; it authorises no VM creation, execution or credit, which remain separate Z0 decisions.

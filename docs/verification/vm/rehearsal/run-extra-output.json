@@ -1,0 +1,8 @@
+{
+ "purpose": "rehearsal negative control: an unexpected output file must make the run fail at collect; earns no credit",
+ "argv": ["python3", "docs/verification/vm/rehearsal/probe.py", "--extra"],
+ "user": "tester",
+ "timeout_s": 120,
+ "expected_status": 0,
+ "outputs": ["probe.json"]
+}

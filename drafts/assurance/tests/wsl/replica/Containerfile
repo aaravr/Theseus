@@ -1,0 +1,19 @@
+# Disposable replica for 008 §9 reversals. Synthetic users and credentials only.
+# Built by Z0:  podman build --build-arg BASE=docker.io/library/ubuntu:22.04@sha256:<digest> \
+#                 --iidfile replica.iid tests/wsl/replica
+ARG BASE
+FROM ${BASE}
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      sudo policykit-1 dbus python3 util-linux bsdutils \
+ && rm -rf /var/lib/apt/lists/*
+RUN useradd -m -s /bin/bash agent-sim \
+ && useradd -m -s /bin/bash launcher-sim \
+ && useradd -m -s /bin/bash owner-sim \
+ && usermod -aG sudo agent-sim \
+ && usermod -aG sudo owner-sim \
+ && echo 'agent-sim:agent-sim-synthetic-1' | chpasswd \
+ && echo 'owner-sim:owner-sim-synthetic-1' | chpasswd
+# Mirrors the workstation's production drop-in, for the same-UID user.
+COPY production-sudoers /etc/sudoers.d/90-theseus-no-cache
+RUN chmod 0440 /etc/sudoers.d/90-theseus-no-cache && visudo -c

@@ -1,0 +1,8 @@
+{
+ "purpose": "rehearsal: isolation probe as theseus-launcher; earns no credit",
+ "argv": ["python3", "docs/verification/vm/rehearsal/probe.py"],
+ "user": "theseus-launcher",
+ "timeout_s": 120,
+ "expected_status": 0,
+ "outputs": ["probe.json"]
+}
