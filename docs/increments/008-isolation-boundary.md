@@ -6,6 +6,8 @@ round: 2
 ---
 # 008 · Minimum permanent isolation boundary (roadmap 0A.R)
 
+> **Blocked at the repair limit (two CHANGES rounds).** Its budget is exhausted and is not reset. Both reviews and every unresolved finding stand. By Z0's decision (ADR 0006), the remaining work continues as 008a, 008b and 008c. Every finding is mapped in `008-decomposition.md`. This plan remains their specification.
+
 The plan, revised after `docs/reviews/008-plan-round1-codex.md`, for independent review before any implementation. Everything here is permanent: 0A.2 to 0A.4 extend it, never replace it.
 
 ## 1. Where the code lives and who runs it
