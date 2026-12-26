@@ -1,5 +1,5 @@
 ---
-status: coding
+status: review
 coder: claude
 reviewer:
 round: 1
