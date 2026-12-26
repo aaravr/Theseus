@@ -1,6 +1,6 @@
 # Disposable Hyper-V verification VM: provisioning and run procedure
 
-Status: **draft, not reviewed, not in force.**
+Status: **draft, not in force.** Review round 1: CHANGES (`docs/reviews/vm-procedure-round1-codex.md`).
 - It waits for Z0 to confirm that Hyper-V is operational after the restart. Nothing here assumes it is.
 - Coder: claude. Reviewer: codex (ADR 0002 and 0007).
 - It implements ADR 0007 §2–3 for the security-sensitive work in 008a–c. It answers decomposition R2 findings 1 and 2 and the protected-capture part of finding 4.
