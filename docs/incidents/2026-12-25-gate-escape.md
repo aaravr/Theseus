@@ -44,6 +44,12 @@ This is the motivating case for INV-13, INV-15a and the non-vacuous test rule: a
 4. **Provider sessions:** decide whether to sign out and back in to Codex, Claude and Gemini.
 5. Record each decision here.
 
+**Recorded on 2026-12-26:**
+1. **Security log, checked.** Entries since 23 December: `gh` and ChatGPT Codex Connector token refreshes, and the `theseus-assurance` repository being created and configured. There were also Copilot SWE Agent token grants from two unfamiliar IP addresses on 25 and 26 December, and a Devin.ai Integration token on 26 December. Z0 first treated these as a possible account takeover and acted on that. Z0 then attributed them to their own phone and Mac and to a Devin grant made the week before. Either way, all sessions were revoked, the password was changed, 2FA and recovery were checked, and app authorisations and keys were reviewed. There are no unexplained pushes: GitHub `develop` is at the merge of PR #7, and every commit in it is known.
+2. **`gh` token, revoked on the server.** `gh` was signed in again on 2026-12-26.
+3. **`theseus_push` key, replaced.** The old key `SHA256:bAFSv3gwTZAYd5lvxge37rgFiI7wwkNkIdwu0vnCSfk` was deleted on GitHub. The new key is `SHA256:zzZBuiTd616LscIkTwWmjSyG392Zi4y+svzOL/4Ajng`, and read access with it was verified.
+4. **Provider sessions:** not yet recorded.
+
 ## Containment
 
 - Candidate gate execution outside 0A.R's boundary is suspended. This covers the coordinator, `publish.sh`, `tools/gate.py`, and any agent or operator running `make check` on candidate code. Reviews are done by reading code until 0A.R passes.
