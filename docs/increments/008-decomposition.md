@@ -239,6 +239,7 @@ An obligation closes only with a green or WS record and a GO at both its cycle r
 - 2026-12-26 · all · decomposition round 1 review: CHANGES · `docs/reviews/008-decomposition-round1-codex.md`
 - 2026-12-26 · all · decomposition round 2 review: CHANGES (repair limit reached; briefs blocked for Z0 disposition) · `docs/reviews/008-decomposition-round2-codex.md`
 - 2026-12-26 · all · DZ: Z0 disposes decomposition round 2 by converting its seven BLOCKING findings into verification obligations V-01 to V-07 (§8), with SF1 carried in V-04 and N1 fixed. No repair round is consumed or reset; existing acceptance conditions are kept · ADR 0008
+- 2026-12-26 · V-01..V-07 · DZ (ADR 0009): qualified state removed, VR2 B1-B3 required changes adopted; bounded confirmation CONFIRMED; no V obligation closed · `docs/reviews/008-vobligations-confirmation-codex.md`
 
 ## 8. Verification obligations V-01 to V-07
 
