@@ -69,7 +69,7 @@ Rules:
 
 The `Makefile`, tests and scripts in `Theseus` keep working for contributors, but they have no authority. Once the extraction is done, `tools/publish.sh` and the coordinator in `Theseus` are advisory, and they are marked as such.
 
-**Protected paths in `Theseus`:** `docs/architecture-contract.md`, `docs/execution-invariants.md`, `docs/exceptions/**`, and any path the approved policy lists. An ordinary candidate that touches one is refused. The same change is admissible only as an assurance-policy change (section 8).
+**Protected paths in `Theseus`:** `docs/architecture-contract.md`, `docs/execution-invariants.md`, `docs/craftsmanship-contract.md`, `docs/exceptions/**`, and any path the approved policy lists. An ordinary candidate that touches one is refused. The same change is admissible only as an assurance-policy change (section 8).
 
 ## 4. Source layout and dependency direction
 
