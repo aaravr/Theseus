@@ -109,7 +109,7 @@ Then Z0 removes all network adapters and takes the checkpoint `golden`, recordin
 ## 5. Cycles and evidence
 
 **A cycle covers at most three obligations.**
-1. **Tests and checks.** Claude commits the target tests (RG), or the subject tests, seeded faults and outer check (DF), or the synthetic cases (SN), with `Coded-By: claude`.
+1. **Tests and checks.** Claude commits the target tests (RG), or the subject tests, seeded faults and outer check (DF), or the synthetic cases (SN), with `Coded-By: claude`. *The original subject stays frozen until the fix (§8.2.4).*
 2. **Test review.** Codex reviews them read-only, before any red. It checks that each target observes its obligation, preconditions are separated (below), and the frozen invocation and expected observations are complete.
 3. **Red**, or the DF baseline: Z0 runs it in the sealed environment.
 4. **Fix.** Claude makes the smallest change. RG changes only implementation files. DF changes only the named subject tests.
@@ -136,7 +136,7 @@ A CHANGES verdict at either review counts toward the component's two rounds (ADR
 - The same `tests` tree for RG. For DF, only the named subject files differ.
 - The same complete node inventory, with no missing and no duplicate IDs.
 - Every non-target node has the same outcome in both runs.
-- Every target node goes from `ObligationFailed[tag]` to passed.
+- Every target node goes from `ObligationFailed[tag]` to passed. *For DF and CF, superseded by §8.2.3.*
 - Zero skips anywhere.
 - Records are rejected if they are missing or duplicated, or if they are bound to a different commit, baseline or invocation.
 
@@ -234,7 +234,7 @@ Each obligation is one independently checkable case. The outcome is filled only 
 One line per event, never edited:
 `YYYY-MM-DD · <ID> · <event: test-review GO/CHANGES, red, DF-baseline, fix-review GO/CHANGES, green, component GO, DZ> · <reference>`
 
-An obligation closes only with a green or WS record and a GO at both its cycle review and its component GO, or with a DZ entry. *Superseded by V-05 (§8, Z0 disposition 2026-12-26); kept for the record.* A finding newly found during a cycle gets a new ID, with the next number in its component.
+An obligation closes only with a green or WS record and a GO at both its cycle review and its component GO, or with a DZ entry. *Superseded by §8.2.1 (Z0 disposition 2026-12-26, ADR 0008); kept for the record.* A finding newly found during a cycle gets a new ID, with the next number in its component.
 
 - 2026-12-26 · all · decomposition round 1 review: CHANGES · `docs/reviews/008-decomposition-round1-codex.md`
 - 2026-12-26 · all · decomposition round 2 review: CHANGES (repair limit reached; briefs blocked for Z0 disposition) · `docs/reviews/008-decomposition-round2-codex.md`
@@ -242,34 +242,104 @@ An obligation closes only with a green or WS record and a GO at both its cycle r
 
 ## 8. Verification obligations V-01 to V-07
 
-Authority: Z0's disposition of decomposition round 2, 2026-12-26 (ADR 0008). The review's budget was exhausted (`docs/reviews/008-decomposition-round2-codex.md`, DR2 below). Z0 did not order a third repair round. Instead each DR2 BLOCKING finding becomes one verification obligation, V-01 to V-07.
+Authority: Z0's disposition of decomposition round 2, 2026-12-26 (ADR 0008).
+- The review budget was exhausted (`docs/reviews/008-decomposition-round2-codex.md`, DR2 below). Z0 did not order a third repair round. Instead each DR2 BLOCKING finding becomes one verification obligation, V-01 to V-07.
+- Revised after `docs/reviews/008-vobligations-round1-codex.md` (VR1 below).
 
-**What these obligations do.**
-- They add to §1–§7, to the parent plan (`008-isolation-boundary.md` §1–§9) and to ADR 0006 and 0007. They relax nothing.
-- Where one conflicts with an earlier section, the stricter requirement applies.
+### 8.1 Rules common to every V obligation
+
+**Additive only.**
+- These obligations add to §1–§7, to the parent plan (`008-isolation-boundary.md` §1–§9) and to ADR 0006 and 0007. They relax nothing.
+- Where a V obligation names a replacement for an earlier rule, the replacement applies (8.2). Elsewhere the stricter requirement applies.
 - Every existing acceptance condition stands:
   - the three-step 0A.R completion (§1);
   - W2 and W5 stay INCOMPLETE until demonstrated (§1);
-  - DZ never converts INCOMPLETE evidence (§2);
-  - the plan §9 W5 unsupported-reversal exception, narrowly labelled;
-  - the two-round component budgets (ADR 0007).
-- **Credit gate.** No run earns credit for an obligation that depends on an open V obligation. Such a run may still happen, but it is logged as uncredited. Each row's *Gates* column lists the obligations that depend on it.
-- **Closing a V obligation** takes two things:
-  1. a Codex GO (ST) on the exact document or procedure text that implements it;
-  2. where the row names an SN or seal record, that record, captured by Z0.
+  - DZ never converts INCOMPLETE or missing evidence (§2);
+  - the narrowly labelled plan §9 W5 unsupported-reversal exception;
+  - the two-round component budgets (ADR 0007);
+  - order, roles and containment.
 
-  The runner and the code under test never attest any of this. A V obligation closes at the latest at the first component GO that relies on it. Its events go in the §7 log with the `V-0n` ID.
+**Two kinds of evidence.**
+- **Qualification evidence (Q)** shows that a V obligation's own mechanism works. Examples: a reviewed procedure, Z0's seal records, rehearsals, paired synthetic cases. Z0 captures it into protected storage. Q never credits an A, B or C obligation.
+- **Credited evidence (C)** is a stage result that counts toward an A, B or C obligation under 8.3.
+
+**Credit gate.** It applies to all dependent work, not only runs:
+- execution of any method, static checks, review decisions used for closure, obligation closure, component GO and the combined acceptance.
+- Work that depends on a V obligation that is not yet *qualified* is recorded as **uncredited**, with that V as the reason. Uncredited work never later acquires credit. It is repeated once the V obligation is qualified.
+- Each row's *Gates* column lists the dependent destinations. A dependency on a section covers every obligation that uses that section.
+
+**States of a V obligation.**
+
+| State | Reached when |
+|---|---|
+| open | The starting state |
+| qualified for a component | Both: (1) a Codex ST GO on the exact text that implements the obligation; (2) every Q item the row lists for that component, captured by Z0. The runner and the code under test never attest any of it |
+| closed | Qualified for every component that holds one of its gated destinations, and every gated destination has the row's credited evidence. A V obligation spanning A and C closes only after C's evidence, at the latest at the combined acceptance (§1 step 2) |
+
+**Order.**
+- V-01, V-02, V-04 and V-05 are qualified before any credited run of any component.
+- V-03 is qualified before the first DF or CF cycle.
+- V-06 is qualified for A at 008a's first relevant cycle test review, and for C before C-17.
+- V-07 is qualified for B before B's relevant cycles, and for C before C's.
+- The component order A → B → C is unchanged.
+
+**Closing evidence** in each row is mandatory, in addition to these common rules.
+
+### 8.2 Replacements of earlier rules
+
+These texts replace the rules they name. The originals stay in place, marked as superseded.
+
+1. **Closure** (replaces the §7 closure sentence). An obligation is **ready for component review** when every stage of its method has a credited result, in this order. Every subcase must be present.
+
+   | Method | Stages, in order |
+   |---|---|
+   | RG | test-review GO, red, fix-review GO, green |
+   | DF | test-review GO, DF baseline, fix-review GO, DF after |
+   | CF (8.2.3) | test-review GO, confirmation with its sensitivity case |
+   | RC | test-review GO, the confirmation run, a reviewer RC record |
+   | SN | test-review GO, paired SN results |
+   | SN then WS | the SN stages, then a credited WS run under a reviewed procedure |
+   | WS | procedure-review GO, then the WS run |
+   | ST | a reviewer ST record with GO |
+
+   - It is **closed** when it is ready and a component GO names it.
+   - A CHANGES decision, an invalid run or an uncredited result never satisfies a stage.
+   - **DZ** is a separate, reasoned, recorded path. It never supplies missing or INCOMPLETE evidence, never waives the combined acceptance, and allows no exception beyond plan §9 W5's unsupported reversal.
+2. **Outcome-log events** (extends §7). Every event carries an immutable reference and an explicit credit outcome: `credited`, `uncredited: <reason>` or `rejected: <reason>`. The events are:
+   - test-review GO or CHANGES, fix-review GO or CHANGES;
+   - red, green, DF baseline, DF after, confirmation, RC, SN, WS, ST;
+   - attempt, invalid run, correction;
+   - component CHANGES, component GO, combined outcome, DZ.
+
+   Prompts are kept (ADR 0007 §6).
+3. **DF and confirmation** (replaces, for DF and CF, §5's requirement that every target go from `ObligationFailed[tag]` to passed).
+   - **DF:** Z0 verifies that each named fault is actually applied, in a disposable replica.
+     - With the **old subject**: the healthy frozen outer check passes on the clean copy, and the exact old symptom is observed on each faulted copy. The symptom is the subject passing, or failing for a reason other than the target.
+     - With the **corrected subject**: the clean copy passes, and each faulted copy fails at the target check for the intended reason.
+     - A generic error never counts (ADR 0007 §4).
+   - **CF (confirmation):** for cases already sound by inspection. No historical failure is required. A reviewed sensitivity fault, in a disposable replica, makes the target fail for the intended reason, and the clean copy passes. Reviewed new confirmation tests are allowed where none exists.
+   - **Method choice:** the method of each of B-02, B-03, B-17, A-13, A-14 and A-25 is fixed as DF, CF or RG at its cycle's test review, by whether a genuine defect exists. The selection is recorded. RG keeps §5's transition rule.
+4. **Freeze** (replaces the permission in §5 step 1). The original subject stays unchanged until the fix stage. It is never committed changed before its baseline.
+
+### 8.3 The obligations
 
 | ID | Source | Required (the review's described change, restated as conditions) | Gates | Closing evidence |
 |---|---|---|---|---|
-| V-01 | DR2-B1 seal reproducibility | (a) Isolation is finalised before the baseline manifest and its hash are recorded. The manifest excludes nothing that is later removed. (b) Host shares, integration services, enhanced session, clipboard and any forwarded access are explicitly excluded and checked. The sealed mount list holds only named, expected entries. (c) The checkpoint or export has a stable restore identity, with a clean import or restore check. (d) Fresh transfer media are attached once, before they are checked. (e) Independent passes, recorded by Z0, cover the actual users and backend before any reviewed code runs, including the privileged rehearsals (§3). (f) Any other hypervisor needs its own equivalent, reviewed checklist. (g) The WSL2 scratch path is either fully specified, with a verified clean import, a credential-free environment, isolated transfer and the shared-kernel residual risk (ADR 0007 §2), or withdrawn, leaving only the VM | Every VM and WSL-scratch run (§3, §4) | ST GO on `docs/verification/vm-procedure.md` and §4. A Z0 seal-check record for the actual backend and users |
-| V-02 | DR2-B2 reviewed tree versus executed tree | (a) Before any execution, import or privileged use, workstation included, Z0 compares the exact paths, modes and raw bytes against the reviewed commit, independently of `git archive`. Export attributes cannot omit or substitute bytes. (b) A verified repository with its Git objects stays available for Git-dependent cases (A-10 to A-12). (c) External configuration, fixtures, environment and collection inputs are frozen with the tests, and an allowed correction diff is named. (d) The actual input comparison is recorded for every run. (e) C-15 and C-17 cover the real privileged inputs, not only the rehearsal | Every run; C-15, C-17, A-10 to A-12 | ST GO on §4 and the procedure. A per-run input-comparison record (SN in the VM, then each WS run) |
-| V-03 | DR2-B3 truthful baselines | (a) The original subject stays frozen until the fix. It is never committed changed before the baseline (§5 step 1). (b) DF becomes a defined comparison: a healthy outer check, the exact old symptom, verified fault application, and results for each clean and faulted copy. The corrected subject must reject each fault for the intended reason. (c) Cases already sound by inspection use confirmation with sensitivity checks and no historical-failure requirement. That covers B-02, B-03, the RC-for-tests rule, and RG rows A-13, A-14 and A-25 where protections already exist or compatibility is unverified. (d) Reviewed new confirmation tests are allowed where none exists. (e) B-16 and B-18 need an outer observation of the missing label check or the wrong message. A generic old error never counts (ADR 0007 §4). (f) Weakened copies exist only in disposable replicas | §2 DF, RC and RG; B-02, B-03, B-16, B-18, A-13, A-14, A-25 | ST GO on the revised §2 and §5 rules, before the first DF or confirmation cycle |
-| V-04 | DR2-B4 matching reports hiding failure; also DR2-SF1 | (a) A reviewed expected inventory of node IDs and cases exists before execution. (b) Collection and the process complete normally with the expected status. (c) Positive controls run, and teardown is checked independently even after a failure. (d) The actual operation, status and cause are recorded for each target. (e) Setup, collection and teardown errors are rejected everywhere. Explicitly tracked existing non-target assertion failures are kept distinct from errors. (f) The combined suite has clean final outcomes (§1). (g) Z0's capture is protected and independent of the subject. (h) From SF1: multi-fault rows get stable subcase IDs, and every subcase appears in the record. Each DF case's fault and expected observation, observer defects included, are fixed at test review. B-20's structure is checked statically. B-21 checks both the discovery setting and the preserved default exclusions | Every RG, DF and SN credit; B-20, B-21 | ST GO on the §5 run-record and comparison rules. An SN case pair (valid and incomplete inventory) |
-| V-05 | DR2-B5 closure on half the evidence | (a) Every stage listed for an obligation happens, in order. For SN then WS, paired SN results come before WS. (b) A frozen failing case comes before any correction of defective evidence logic. (c) ST needs an explicit review record, and RC a confirmation record. (d) Both applicable cycle decisions come before component GO. (e) The §7 event list gains: SN, WS, ST, attempt, invalid run, correction, component CHANGES, and combined outcome. Each event carries an immutable reference, and prompts are kept (ADR 0007 §5–6). (f) DZ stays explicit and reasoned, and distinct from execution. (g) No disposition supplies missing combined evidence. This replaces the §7 closure sentence | Every obligation's closure | ST GO on the revised §7 |
-| V-06 | DR2-B6 runner false success (component A) | (a) Every operational fault gives a failed verdict and record, even when absence is confirmed (A-07). (b) Independent attempts are bounded and survive interruption (A-08). (c) Freezing and stopping on uncertainty are tested separately (A-09). (d) The running container's full image ID is compared independently with the protected build mapping. That includes a mismatched-ID case with plausible labels, and an extra image variable with exact startup keys and values (A-13, A-16, C-17). (e) A changed brief selection and a genuine absence are exercised through both public paths (A-17, A-18) | A-07 to A-09, A-13, A-16 to A-18, C-17 | Target tests reviewed for these conditions at the cycle's test review, then RG red/green |
-| V-07 | DR2-B7 B and C observations lost | (a) B-06 gives separate results for the capability and device checks. (b) Each gets its own observation: the policy edit's specific permission error and an actual successful writable reversal (B-10); both sleepers seen alive, then absent (B-11); the late writer's full operation set (B-12); and the exact sole failing diagnostic before the approved rule change (B-13, B-15). (c) W4 needs route-specific errors and a successful launcher rootless control (C-10 to C-12). (d) W5 needs the exact, separate status, stdout, stderr and requested identity for both targets through each supported replica tool. A retained identity alone is not enough. Absence is explicitly verified, and extra output, failed discovery and incomplete positives are rejected (C-13, C-14, plan §9 W5). (e) The expected source and UID are bound independently of the producer, with wrong-source and wrong-run cases as well as wrong UID and revision (C-01 to C-03) | B-06, B-10 to B-13, B-15, C-01 to C-03, C-10 to C-14 | Target and subject tests reviewed for these conditions, then DF or SN as each row's method |
+| V-01 | DR2-B1 seal reproducibility | (a) Isolation is finalised before the baseline manifest and its hash are recorded. The manifest excludes nothing that is later removed. (b) Host shares, integration services, enhanced session, clipboard and any forwarded access are explicitly excluded and checked. The sealed mount list holds only named, expected entries. (c) The seal has a stable restore identity, with a clean restore check. (d) Fresh transfer media are attached once, before they are checked. (e) Independent passes, recorded by Z0, cover the actual users and backend before any reviewed code runs, including privileged rehearsals (§3). (f) Any other hypervisor needs its own equivalent, reviewed checklist. (g) The WSL2 scratch path is either fully specified, with a verified clean import, a credential-free environment, isolated transfer and the shared-kernel residual risk (ADR 0007 §2), or withdrawn, leaving only the VM | §3, §4. Every VM and WSL-scratch run, and every destination credited from one | Q: ST GO on `docs/verification/vm-procedure.md`. Z0's accepted-seal record for each environment used. The procedure's rehearsals, recorded |
+| V-02 | DR2-B2 reviewed tree versus executed tree | (a) Before any execution, import or privileged use, workstation included, Z0 compares the exact paths, modes and raw bytes against the reviewed commit, independently of `git archive`. Export attributes cannot omit or substitute bytes. (b) A verified repository with its Git objects stays available for Git-dependent cases (A-10 to A-12). (c) External configuration, fixtures, environment and collection inputs are frozen with the tests. The allowed correction diff is named, and checked before credit. (d) An independently captured comparison is recorded for **every actual invocation**: RG, DF, CF, RC, SN, ordinary tests, WS and the combined run. A run without its own comparison is rejected. (e) C-15 and C-17 each get, in addition to SN, a **WS** comparison of the real privileged inputs before import or privilege | §3–§5, §1 step 2. C-15, C-17, A-10 to A-12. Every credited run | Q: ST GO on §4 and the VM procedure, and the procedure's input-binding rehearsal. C, per run: the comparison record. C-15 and C-17: the WS comparison |
+| V-03 | DR2-B3 truthful baselines | (a) The freeze rule of 8.2.4. (b) The DF and CF comparisons of 8.2.3, replacing the incompatible transition rule for those methods. (c) The method choice for B-02, B-03, B-17, A-13, A-14 and A-25 is made by 8.2.3, and other rows' choices are consistent with it, including V-06. (d) Reviewed new confirmation tests are allowed where none exists. (e) B-16 and B-18 need an outer observation of the missing label check or the wrong message. A generic old error never counts. (f) Weakened copies exist only in disposable replicas | §2 DF, RC and RG. §5's cycle, freeze and comparison rules. B-02, B-03, B-16 to B-18, A-13, A-14, A-25 | Q: ST GO on 8.2.3 and 8.2.4. C: each destination's stages under 8.2.1 |
+| V-04 | DR2-B4 matching reports hiding failure; also DR2-SF1 | (a) An expected inventory of node IDs, cases and subcases is reviewed before execution. **Actual results are reconciled exactly against it**, not only against another run. (b) Collection and the process complete normally with the expected status. (c) The positive control and the independent teardown observation are recorded even when a target fails. (d) The actual operation, status and cause are recorded for each target. (e) Setup, collection and teardown errors are rejected everywhere. Explicitly tracked existing non-target assertion failures are kept distinct from errors. (f) The combined suite has clean final outcomes (§1). (g) Z0's capture is protected and independent of the subject, with protected actual records for every credited run. (h) From SF1: multi-fault rows get stable subcase IDs, and every subcase appears in the record. A-23 has one subcase per detection case. Each DF case's fault and expected observation, observer defects included, is fixed at test review. B-20 keeps its RC run and also gets an ST check of the one-helper structure. B-21 checks both the discovery setting and the preserved default exclusions | §1, §2, §5, §6. Every RG, DF, CF, RC (A-01 to A-03, A-23, A-24, B-17, B-20), SN and WS result (C-11 and every WS half), and the combined run | Q: ST GO on §5 as revised by 8.2. SN cases, each rejected for its own reason: a missing, extra and duplicate node; an error; a skip; a collection error; a teardown error; a missing control; a non-zero outer exit. C: each credited run's protected record reconciled with its reviewed inventory |
+| V-05 | DR2-B5 closure on half the evidence | (a) The closure predicate and the event rule of 8.2.1 and 8.2.2. (b) Paired SN results come before WS wherever both are listed. (c) A frozen failing case comes before any correction of defective evidence logic. (d) DZ as in 8.2.1. (e) No disposition supplies missing combined evidence | Every obligation's closure. Every component GO. The combined acceptance | Q: ST GO on 8.2.1 and 8.2.2. C: each closed obligation's credited stage chain in the outcome log |
+| V-06 | DR2-B6 runner false success (component A) | (a) Every operational fault gives a failed verdict and record, even when absence is confirmed: kill, reap and wait faults (A-06), and removal and query faults (A-07). (b) Independent attempts are bounded and survive interruption (A-08). (c) Freezing and stopping on uncertainty are tested separately (A-09). (d) The protected build mapping produced by the reviewed build (A-10 to A-12, A-14) is linked to the running container's full image ID, observed independently of the runner (A-13, A-15). That includes a mismatched-ID case with plausible labels. (e) An extra image variable is handled with exact startup keys and values (A-16). (f) A changed brief selection and a genuine absence are exercised through both public paths (A-17, A-18) | A-06 to A-18. C-17 | Q for A: ST GO on these conditions in the cycle's test review. C: each destination's stages under its V-03 method (RG or CF). C-17: SN then WS |
+| V-07 | DR2-B7 B and C observations lost | (a) B-06 gives separate results for the capability and device checks. (b) Each of these is observed separately: the policy edit's specific permission error and an actual successful writable reversal (B-10); both sleepers alive, then absent (B-11); the late writer's full operation set (B-12); the exact sole failing diagnostic before the approved rule change (B-13, B-15). (c) W4 needs route-specific errors, and a **real** successful launcher rootless control on the workstation (C-10 to C-12). (d) W5 needs the exact, separate status, stdout, stderr and requested identity for both targets through each supported tool, in the replica and in production, kept separate. A retained identity alone is not enough. Absence is explicitly verified. Extra output, failed discovery and incomplete positives are rejected (C-13, C-14, plan §9 W5). (e) The source and UID are bound independently of the producer, including wrong-source and wrong-run cases as well as wrong UID and revision, for synthetic **and** real capture (C-01 to C-03). Replica evidence never substitutes for production evidence | B-06, B-10 to B-13, B-15. C-01 to C-03, C-10 to C-14. §3 routing. Plan §9 W4 and W5 | Q: ST GO on these conditions at each cycle's test review. C, by destination: B rows are DF or CF. C-02, C-03 and C-12 are SN. C-01, C-10, C-13 and C-14 are SN then WS. C-11 is WS |
 
-DR2-NIT1 (the §1 pointer to §6) is fixed in §1, under ST at the next component GO. Every source finding from R1, R2 and DR keeps the destinations in §6. The V obligations add conditions to those destinations; they move none.
+DR2-NIT1 (the §1 pointer) is fixed in §1, under ST at the next component GO.
 
-**Not changed by this disposition:** the parent's blocked status and exhausted budget, the briefs' current status, the component order, roles (Claude codes, Codex reviews), and containment: no agent runs repository code until 0A.R passes.
+**Section 6 is unchanged.** Every source finding from R1, R2 and DR keeps its §6 destinations. The V obligations add conditions to those destinations and move none.
+
+**Not changed by this disposition:**
+- the parent's blocked status and exhausted budget;
+- the briefs' status;
+- the component order;
+- roles: Claude codes, Codex reviews;
+- containment: no agent runs repository code until 0A.R passes.
