@@ -1,0 +1,18 @@
+You are Codex, the independent reviewer for the 008 remediation scope (ADR 0002, ADR 0007). Claude repaired the disposable Hyper-V verification VM procedure after your round-1 review. This is round 2, the last permitted repair round for this procedure. Read OPERATING.md for format; Z0's overrides take precedence:
+
+STATIC REVIEW ONLY: you run in a read-only sandbox. Use read-only commands only (cat, sed, grep, git show/diff/log). Do not execute any repository file, including the procedure scripts, and no tests, builds, make, Podman, PowerShell, Hyper-V or network. Edit nothing, commit nothing, change no status. Your final message is the review itself; the coordinator commits it verbatim as docs/reviews/vm-procedure-round2-codex.md.
+
+Facts you may assume: Z0 confirmed Microsoft-Hyper-V-All Enabled and vmms Running after the restart. Nothing else about the host.
+
+Z0's instruction for this round: focus exclusively on the existing blocking findings and on establishing a reproducible, executable verification environment. Do not expand scope.
+
+Under review: git diff f62da5b..HEAD (docs/verification/vm-procedure.md rewritten; new docs/verification/vm/: vmhost.ps1, provision_base.sh, seal_check.py, guest_run.py, make_input.py, evidence.py, rehearsal/). Against: your round-1 review docs/reviews/vm-procedure-round1-codex.md, ADR 0006 and ADR 0007, and docs/increments/008-decomposition.md sections 2-5.
+
+Required:
+1. For each round-1 BLOCKING 1-9, state RESOLVED, PARTLY RESOLVED or NOT RESOLVED with file:line evidence. Judge whether the change would actually establish the property, reading the scripts line by line as they would execute on Windows PowerShell 5.1 with the Hyper-V module, Ubuntu 22.04 (Python 3.10, util-linux setpriv, Podman 3.4) and the WSL Ubuntu distribution.
+2. Executability: identify any command, cmdlet parameter, API call, path or ordering that would fail or behave differently from what the procedure states, so that Z0 could not complete sections 2-7 and rehearsals R1-R6 as written. Distinguish defects that would fail safe (stop with a recorded failure) from defects that could yield a false OK, seal acceptance or a complete run record.
+3. Reproducibility: whether two clean boots of the same sealed parent would produce identical manifests as defined, and whether anything that is excluded from the manifest could hide a sealed-state difference that matters for isolation.
+4. Note round-1 SHOULD-FIX and NIT items only where they now block execution or a blocking property.
+5. Scope: no new architecture beyond what ADR 0007 and the blocking findings need.
+
+Output: summary, a status table for item 1, then findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO approves the procedure as a document only; VM creation, execution and any credit remain separate Z0 decisions.
