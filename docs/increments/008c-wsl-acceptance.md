@@ -13,8 +13,8 @@ Authority: ADR 0006. Specification: `008-isolation-boundary.md` §1–§9, uncha
 
 **Scope.** Exactly the rows marked C in the findings map, plus regressions found while doing them. Nothing else: no new architecture, no deferred gates, no scheduling.
 
-**Method.** Small test-driven cycles of at most three rows each. Failing tests first. Z0 records red, then green, in the disposable environment (component C: the production workstation, under the runbook). Codex reviews each cycle read-only.
+**Method.** Small test-driven cycles of at most three rows each. Failing tests first. Z0 records red, then green, from the same sealed baseline (ADR 0007). Component C's production denials run on the workstation, and its reversals only in replicas. Codex reviews each cycle read-only.
 
 **Done when.** Every C row is RESOLVED by Codex's review and green by Z0's run, or explicitly disposed of by Z0. Then 0A.R still needs the combined acceptance run across A, B and C.
 
-**Repair limit.** Two CHANGES rounds for this component, then `blocked` and escalation to Z0. This is separate from the parent's exhausted budget.
+**Repair limit** (ADR 0007): two CHANGES rounds for this component across all its cycles, then `blocked` and escalation to Z0. Mini-cycles get no extra budget. This is separate from the parent's exhausted budget.

@@ -17,26 +17,50 @@ Authority: ADR 0006 (Z0, 2026-12-26). The parent, `008-isolation-boundary.md`, s
 ## How each cycle works
 
 1. **One cycle covers at most three findings from the map.** Claude writes the failing tests first and commits them (`Coded-By: claude`).
-2. **Red.** Z0 runs those tests in the disposable environment (below) on the unchanged code and records that they fail for the stated reason. A test that already passes doesn't count as evidence for its finding.
+2. **Red.** Z0 runs those tests in the sealed environment (below) on the unchanged code and records that they fail for the stated reason. A test that already passes doesn't count as evidence for its finding.
 3. **Fix.** Claude makes the smallest change that resolves the findings, with no unrelated edits.
 4. **Review.** Codex reviews the cycle read-only, against the findings it targets plus any regression. It records RESOLVED, PARTLY or NOT for each.
-5. **Green.** Z0 runs the reviewed revision in the disposable environment and records green, then sets the map row's outcome.
+5. **Green.** Z0 runs the reviewed revision in the same sealed baseline and records green, then sets the map row's outcome.
 
-Each component has its own repair limit: two CHANGES rounds across its cycles, then `blocked` and escalation to Z0 (proposed; Z0 to confirm). The parent's spent budget is never reused or reset.
+Each component has its own repair limit, approved by Z0 (ADR 0007): two CHANGES rounds across all its cycles, then `blocked` and escalation to Z0. Mini-cycles get no extra budget. The parent's spent budget is never reused or reset.
 
-## Disposable execution environment (proposal, for Z0's approval)
+## Execution environments (ADR 0007)
 
-Purpose: run reviewed unit tests and synthetic fixtures without trusting the 008 runner, the production workstation distribution or any agent-writable path.
+| Use | Environment |
+|---|---|
+| Security-sensitive verification: Podman fixtures, adversarial T1–T8, control-removal experiments | A disposable Linux VM (Hyper-V, or an equivalent isolated hypervisor), restored from a sealed checkpoint |
+| Ordinary reviewed unit tests | The VM, or a fresh WSL2 distribution restored from a sealed export. Residual risk recorded: a WSL2 distribution shares the utility VM's kernel with production |
+| W1–W5 production denials and positive controls | The actual workstation, under the owner-operated runbook (008c) |
+| W1–W5 reversals (weakened controls) | Disposable replicas only, never production |
 
-1. **A separate WSL2 distribution.** Z0 creates it, from the official Ubuntu 22.04 WSL rootfs, after checking its published SHA-256: `wsl --import theseus-scratch <dir> <rootfs.tar.gz>`. In its `/etc/wsl.conf`: `[interop] enabled=false`, `appendWindowsPath=false`, `[automount] enabled=false`, `[user] default=tester`. `tester` has no sudo, no credentials, no SSH keys and no tokens.
-2. **Reviewed bytes only.** Z0 makes a `git bundle` of the reviewed commit and imports it into the distribution, from a Windows-side copy. Inside, Z0 runs `git clone --no-local` from the bundle, checks the commit ID, and runs `git archive` into `tester`'s home. Nothing is mounted from `/mnt` or from the production distribution.
-3. **No network for unit tests:** `unshare -rn python3 -I -B -m pytest -p no:cacheprovider tests/unit`.
-4. **Podman fixtures.** For integration and adversarial runs, `tester`'s own rootless Podman gets a test image built inside the distribution from the reviewed lock and wheelhouse (ADR 0004). Every fixture is synthetic: no real home, tokens or repositories.
-5. **Evidence leaves through one path.** `tester` writes it. Z0 copies it out with `wsl -d theseus-scratch cat …`, into the Windows-side record, then destroys the distribution: `wsl --unregister theseus-scratch`. Each red/green run gets a fresh import.
+**Feasibility check, by Z0 in an elevated Windows PowerShell:** `Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All`. Hyper-V needs Windows Pro, Enterprise or Education. If it is unavailable, an equivalent hypervisor that coexists with WSL2 (for example VirtualBox 7 or VMware Workstation 17, on the Windows Hypervisor Platform) is used, and the choice is recorded.
 
-**Residual risks, stated.**
-- All WSL2 distributions share one utility VM and kernel. This isolates filesystems, users and credentials, not the kernel. A Hyper-V VM is the stronger option, if Z0 prefers it.
-- W1–W5 still run on the production distribution, because they test its settings. They are component C, under the owner-operated runbook.
+**Golden baseline, built once and sealed.**
+1. **Base:** Ubuntu 22.04 server image, verified by its published SHA-256. Packages pinned: `git`, `podman`, `python3`, `python3-pytest`, `uidmap`, `slirp4netns`. One user, `tester`, with no sudo, no credentials and no SSH keys.
+2. **Gate test image:** built inside the VM from the reviewed lock and verified wheelhouse (ADR 0004), plus the pinned Python base pulled once by digest.
+3. **Baseline manifest**, recorded with its SHA-256 before sealing:
+   - the image hash
+   - `dpkg-query -W` output
+   - `python3 --version`
+   - `podman version`
+   - `git --version`
+   - the test image ID
+   - the wheelhouse hashes
+4. **Seal:** remove the network adapter, or attach the VM only to a Hyper-V Private switch, then take the checkpoint `golden`. For WSL2: `wsl --export` to a sealed tar, with its SHA-256 recorded.
+
+**Each run.**
+1. Restore `golden`.
+2. Attach one read-only input disk holding the reviewed `git bundle`.
+3. Clone it inside with `--no-local` and check the commit ID.
+4. Run as `tester`.
+5. Write results to a separate output disk. Detach it and record it Windows-side.
+6. Discard the VM state.
+
+**Red/green rules (checked by Z0 and by the reviewer).**
+- **Same tests.** `git rev-parse <red>:drafts/assurance/tests` equals the same at `<green>`. Only files outside `tests/` may differ, and only as the reviewed correction.
+- **Same baseline.** Both runs name the same baseline manifest hash.
+- **Red must fail for the property.** Run with `--junitxml`. Each target test's outcome must be `failure`, not `error` or `skipped`, and its message must contain the assertion stated in the cycle. A collection or fixture error makes the red run invalid. It is fixed, re-reviewed and re-run, and it never counts as red.
+- **Green must pass** the same targets, with no new failures elsewhere in the suite.
 
 ## Findings map
 
@@ -81,3 +105,11 @@ R1 = `008-round1-codex.md`, R2 = `008-round2-codex.md`. B = blocking, SF = shoul
 | R2-N3 | Runbook text: partial W2 history; summariser argument order | C | Static review | open |
 
 A finding found during a cycle gets a new row: R3-…, or the component's review file. A row is closed only by its component's review outcome together with Z0's green run, or by Z0's explicit disposition.
+
+## Records kept (ADR 0007 §6)
+
+Kept in git and append-only, for research and experience memory:
+- review files and their prompts (`docs/reviews/`, `docs/reviews/prompts/`)
+- this map's outcome column
+- Z0's red/green results: the junit XML and the baseline manifest hash, under `docs/verification/008/<cycle>/`
+- observations (`docs/research/observations.md`)

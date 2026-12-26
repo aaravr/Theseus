@@ -1,0 +1,20 @@
+You are Codex, the independent reviewer of increment 008 (roadmap 0A.R) in this repository. Claude coded it. Read OPERATING.md for the review format, with the following overrides from Z0 (the owner), which take precedence:
+
+STATIC REVIEW ONLY. Do not execute any repository code: no `make check`, no pytest, no python on repository files, no shell scripts from the repository, no podman, no builds, no network. Read files with read-only commands (cat, sed -n, grep, git show, git diff, git log) only. Candidate execution outside the isolation boundary is suspended (docs/incidents/2026-12-25-gate-escape.md, Containment).
+
+Do not implement fixes. Do not edit any file except the one review file below. Do not commit. Do not change the brief's status. Claude, the coder, does any repair rounds.
+
+Scope: the complete diff `git diff 0ba2cd7..HEAD`, mainly drafts/assurance/** and pyproject.toml. Review it against:
+- docs/increments/008-isolation-boundary.md (the approved 008 plan, all sections including §9 W1-W5 and the owner's mandatory conditions);
+- docs/architecture-contract.md and docs/execution-invariants.md (especially INV-01, INV-13, INV-15a and the non-vacuous test rule);
+- docs/reviews/008-plan-round1-codex.md to round9 (your own earlier plan reviews);
+- docs/reviews/008-prerequisites-claude.md (workstation results; F1 is a root openclaw-gateway on localhost:18789, left running by Z0's decision for now).
+
+Assess, with evidence (file:line) for every finding:
+1. Functional correctness and security of the runner against each section of the brief: exact-SHA materialisation and refusals, per-gate containers and settings, deadline and cleanup, the PASS rule, approved commands, image and policy trust, receipts.
+2. Each of the eight deviations listed in drafts/assurance/README.md: acceptable, acceptable with conditions, or not acceptable, and why.
+3. Test effectiveness: is each test non-vacuous (a denial, a positive control, and a reversal where the brief requires one)? Would any test pass when the property it claims is false? Are any assertions weaker than the brief? W2 and W5 must stay strict; do not recommend weakening them to make them pass.
+4. Maintainability, simplicity, readability, and unnecessary abstraction or infrastructure. Flag anything beyond the approved 008 scope.
+5. Likely runtime defects you can see by reading (Python 3.10 compatibility of the runner, Podman 3.4 flags, git 2.34 behaviour), clearly marked as unverified because nothing was executed.
+
+Write your review to docs/reviews/008-round1-codex.md: a short summary, then findings grouped as BLOCKING, SHOULD-FIX and NIT, each with evidence and a concrete expected change (describe it; do not make it), then a table of the eight deviations with your ruling, then the verdict on the last line as `VERDICT: GO` or `VERDICT: CHANGES`. This verdict is a static-review decision only. Executable verification by Z0 and formal 0A.R acceptance are separate decisions.
