@@ -1,6 +1,6 @@
 # Theseus code craftsmanship contract
 
-Status: DRAFT, **blocked** after two CHANGES reviews (`docs/reviews/craftsmanship-round{1,2}-codex.md`), awaiting Z0 disposition. It applies from Phase 1. It adds no work to 008 (0A.R). Revised after `docs/reviews/craftsmanship-round1-codex.md`.
+Status: DRAFT, **parked until Phase 1** by Z0's disposition (2026-12-26, ADR 0008). Blocked after two CHANGES reviews (`docs/reviews/craftsmanship-round{1,2}-codex.md`). Their unresolved findings are preserved unchanged and must be dispositioned when Phase 1 opens. Nothing here is in force. It applies from Phase 1. It adds no work to 008 (0A.R). Revised after `docs/reviews/craftsmanship-round1-codex.md`.
 
 Craftsmanship is an architectural requirement of Theseus. Phase 1 code must be clean, readable, maintainable, robust and elegant. This contract separates two kinds of control:
 
