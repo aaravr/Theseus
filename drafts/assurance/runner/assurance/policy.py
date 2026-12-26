@@ -1,6 +1,7 @@
 """The policy snapshot every gate sees, and the gate list it defines (008 §5).
 
-The snapshot is `policy/public/` of the approved assurance revision,
+The snapshot is `policy/public/` of the approved assurance revision (its tree
+ID is bound by the install manifest),
 materialised by the same raw-tree method as the candidate, with no symlinks,
 verified against that revision's manifest, owned by the runner's user and
 left with no write bits. It is bind-mounted read-only into every gate.
@@ -12,11 +13,10 @@ import re
 import stat
 from dataclasses import dataclass
 
-from . import gitenv, materialise
+from . import materialise
 
 PUBLIC = "policy/public"
 GATES_FILE = "gates.json"
-TOOLCHAIN_LOCK = "image/requirements.lock"
 KINDS = {"pytest", "ruff", "secret_scan"}
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 RULE = re.compile(r"^[A-Z]{1,4}[0-9]{0,4}$")
@@ -56,34 +56,6 @@ class Policy:
     limits: Limits
 
 
-def approved_tree(cfg):
-    rev = cfg.assurance_revision
-    try:
-        commit = gitenv.rev_parse(cfg.assurance_git_dir, f"{rev}^{{commit}}")
-    except gitenv.GitError as error:
-        raise PolicyRefused(f"approved revision {rev} is not in the assurance repository") from error
-    if commit != rev:
-        raise PolicyRefused(f"approved revision resolves to {commit}, not {rev}")
-    try:
-        tree = gitenv.rev_parse(cfg.assurance_git_dir, f"{rev}:{PUBLIC}")
-    except gitenv.GitError as error:
-        raise PolicyRefused(f"{PUBLIC} is missing from {rev}") from error
-    if gitenv.object_type(cfg.assurance_git_dir, tree) != "tree":
-        raise PolicyRefused(f"{PUBLIC} is not a directory in {rev}")
-    return tree
-
-
-def toolchain_lock_digest(cfg):
-    spec = f"{cfg.assurance_revision}:{TOOLCHAIN_LOCK}"
-    try:
-        oid = gitenv.rev_parse(cfg.assurance_git_dir, spec)
-    except gitenv.GitError as error:
-        raise PolicyRefused(f"{TOOLCHAIN_LOCK} is missing from the approved revision") from error
-    if gitenv.object_type(cfg.assurance_git_dir, oid) != "blob":
-        raise PolicyRefused(f"{TOOLCHAIN_LOCK} is not a file")
-    return oid
-
-
 def _mount_points():
     points = set()
     with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as handle:
@@ -111,10 +83,11 @@ def _check_state(dest):
                 raise PolicyRefused(f"{full} has a write bit")
 
 
-def snapshot(cfg, dest):
-    tree = approved_tree(cfg)
+def snapshot(cfg, install, dest):
+    """Materialise the approved policy tree. `install` has already been verified,
+    so its policy tree is the approved revision's `policy/public`."""
     manifest = materialise.materialise(
-        cfg.assurance_git_dir, tree, dest,
+        cfg.assurance_git_dir, install.policy_tree, dest,
         cfg.max_tree_bytes, cfg.max_tree_entries, allow_symlinks=False,
     )
     materialise.freeze(dest)

@@ -70,20 +70,6 @@ def require_trusted_dir(path):
     return real
 
 
-def require_trusted_tree(path):
-    """A directory, and every file and directory below it, is trusted."""
-    root = require_trusted_dir(path)
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        for name in dirnames + filenames:
-            full = os.path.join(dirpath, name)
-            st = os.lstat(full)
-            if stat.S_ISLNK(st.st_mode):
-                raise PathGuardError(f"refused: {full} is a symlink")
-            refuse_guarded(full)
-            _check_owner_and_mode(full, st)
-    return root
-
-
 def require_trusted_executable(name):
     found = shutil.which(name, path=SAFE_PATH)
     if found is None:

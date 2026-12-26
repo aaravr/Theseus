@@ -15,7 +15,7 @@ MANIFEST = "/manifest/source.json"
 
 def pytest_command(gate):
     return [
-        "python", "-I", "-m", "pytest",
+        "python", "-I", "-B", "-m", "pytest",
         "-c", f"{POLICY}/pytest.ini",
         f"--rootdir={SOURCE}",
         "--noconftest",
@@ -48,7 +48,7 @@ def ruff_command(gate, manifest):
 
 
 def secret_scan_command():
-    return ["python", "-I", f"{POLICY}/secret_scan.py", MANIFEST, SOURCE]
+    return ["python", "-I", "-B", f"{POLICY}/secret_scan.py", MANIFEST, SOURCE]
 
 
 def command(gate, manifest):

@@ -91,23 +91,54 @@ def flatten(spec, prefix=""):
     return out
 
 
+PARTS = ("denial", "positive_control", "reversal")
+STATUSES = {"pass", "fail", "unverified", "unmet"}
+
+
+def part(status, observed):
+    """One evidence part: what was observed, and whether it met the requirement.
+    `unverified` is allowed only for reversals the brief lists as exceptions;
+    `unmet` records a requirement that could not be met (for example the su
+    production positive) and keeps the run INCOMPLETE."""
+    if status not in STATUSES:
+        raise ValueError(status)
+    return {"status": status, "observed": observed}
+
+
 class Evidence:
-    """External record for adversarial and WSL probes (008 §6, §9)."""
+    """External record for adversarial and WSL probes (008 §6, §9).
 
-    def __init__(self, path):
+    Every line names the run, the test, whether it ran, and the three parts.
+    `tests/evidence.py summarise` reports COMPLETE only if every expected test
+    has every part passed (or an allowed unverified reversal)."""
+
+    def __init__(self, path, run_id):
         self.path = path
+        self.run_id = run_id
 
-    def record(self, test, **fields):
-        required = {"ran", "denial", "positive_control", "reversal"}
-        missing = required - set(fields)
-        if missing:
-            raise AssertionError(f"{test}: evidence missing {sorted(missing)}")
+    def record(self, test, ran, **parts):
+        """One or more parts; a test's parts may come from different places in
+        the same run (agent context, Z0's terminal, the replica)."""
+        extra = set(parts) - set(PARTS)
+        if not parts or extra:
+            raise AssertionError(f"{test}: evidence parts must be some of {PARTS}, got {sorted(parts)}")
+        for name, value in parts.items():
+            if not isinstance(value, dict) or set(value) != {"status", "observed"} or value["status"] not in STATUSES:
+                raise AssertionError(f"{test}: {name} must come from part()")
+        line = {"run": self.run_id, "test": test, "ran": bool(ran), **parts}
         with open(self.path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"test": test, **fields}, sort_keys=True) + "\n")
+            handle.write(json.dumps(line, sort_keys=True, default=repr) + "\n")
 
 
 def evidence_file():
+    """The evidence file must be outside any agent-writable location: not on
+    /mnt, in a directory owned by this user with mode 0700."""
     path = os.environ.get("THESEUS_EVIDENCE_FILE")
-    if not path:
-        pytest.fail("THESEUS_EVIDENCE_FILE must name the external evidence file")
-    return Evidence(path)
+    run_id = os.environ.get("THESEUS_EVIDENCE_RUN")
+    if not path or not run_id:
+        pytest.fail("THESEUS_EVIDENCE_FILE and THESEUS_EVIDENCE_RUN must be set")
+    real = os.path.realpath(path)
+    parent = os.stat(os.path.dirname(real))
+    if real.startswith("/mnt/") or parent.st_uid != os.geteuid() or parent.st_mode & 0o077:
+        pytest.fail(f"{real} must be in a 0700 directory owned by this user, off /mnt")
+    return Evidence(real, run_id)

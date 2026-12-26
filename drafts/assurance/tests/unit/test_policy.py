@@ -3,39 +3,28 @@
 import copy
 import json
 import os
-from pathlib import Path
 
 import pytest
-from assurance import config, policy
-from helpers import bare, commit
-
-REAL_PUBLIC = Path(__file__).resolve().parents[2] / "policy" / "public"
+from assurance import config, gitenv, install, policy
+from world import FIXTURE_BASE, REAL_PUBLIC, assurance_repo, public_spec
 
 
-def public_spec():
-    return {path.name: path.read_bytes() for path in REAL_PUBLIC.iterdir() if path.is_file()}
-
-
-def make_cfg(tmp_path, spec):
-    repo = bare(tmp_path / "assurance.git")
-    rev = commit(repo, spec)
-    return config.Config(
-        repo_url="file:///unused", state_dir=tmp_path, assurance_git_dir=repo,
-        assurance_revision=rev, image_id="0" * 64, max_tree_bytes=1 << 26, max_tree_entries=1000,
-    )
+def make(tmp_path, public=None, private=None):
+    repo, rev = assurance_repo(tmp_path, public, private)
+    cfg = config.Config(repo_url="file:///unused", state_dir=tmp_path, assurance_git_dir=repo,
+                        max_tree_bytes=1 << 26, max_tree_entries=1000)
+    return cfg, install.describe(repo, rev, "0" * 64, FIXTURE_BASE, "/opt/theseus/runner")
 
 
 @pytest.fixture
-def cfg(tmp_path):
-    return make_cfg(tmp_path, {
-        "policy": {"public": public_spec(), "private": {"canary.txt": b"CANARY-PRIVATE\n"}},
-        "image": {"requirements.lock": b"pytest==0 --hash=sha256:00\n"},
-    })
+def world(tmp_path):
+    return make(tmp_path, private={"canary.txt": b"CANARY-PRIVATE\n"})
 
 
-def test_snapshot_is_public_only_frozen_and_owned(cfg, tmp_path):
+def test_snapshot_is_public_only_frozen_and_owned(world, tmp_path):
+    cfg, inst = world
     dest = tmp_path / "policy"
-    manifest = policy.snapshot(cfg, dest)
+    manifest = policy.snapshot(cfg, inst, dest)
     names = sorted(entry.path for entry in manifest.entries)
     assert names == sorted(public_spec())
     for dirpath, dirnames, filenames in os.walk(dest):
@@ -46,9 +35,10 @@ def test_snapshot_is_public_only_frozen_and_owned(cfg, tmp_path):
     policy.load_gates(dest)
 
 
-def test_pre_altered_snapshot_is_refused(cfg, tmp_path):
+def test_pre_altered_snapshot_is_refused(world, tmp_path):
+    cfg, inst = world
     dest = tmp_path / "policy"
-    manifest = policy.snapshot(cfg, dest)
+    manifest = policy.snapshot(cfg, inst, dest)
     target = dest / "gates.json"
     os.chmod(dest, 0o755)
     os.chmod(target, 0o644)
@@ -59,30 +49,27 @@ def test_pre_altered_snapshot_is_refused(cfg, tmp_path):
         policy.verify_snapshot(dest, manifest)
 
 
-def test_write_bit_restored_is_refused(cfg, tmp_path):
+def test_write_bit_restored_is_refused(world, tmp_path):
+    cfg, inst = world
     dest = tmp_path / "policy"
-    manifest = policy.snapshot(cfg, dest)
+    manifest = policy.snapshot(cfg, inst, dest)
     os.chmod(dest / "gates.json", 0o644)
     with pytest.raises(policy.PolicyRefused, match="write bit"):
         policy.verify_snapshot(dest, manifest)
 
 
 def test_symlink_in_policy_is_refused(tmp_path):
-    cfg = make_cfg(tmp_path, {"policy": {"public": {**public_spec(), "l": ("l", b"gates.json")}}})
+    cfg, inst = make(tmp_path, public={**public_spec(), "l": ("l", b"gates.json")})
     with pytest.raises(Exception, match="not allowed"):
-        policy.snapshot(cfg, tmp_path / "policy")
+        policy.snapshot(cfg, inst, tmp_path / "policy")
 
 
-def test_unknown_revision_is_refused(cfg, tmp_path):
-    bad = config.Config(**{**cfg.__dict__, "assurance_revision": "1" * 40})
-    with pytest.raises(policy.PolicyRefused):
-        policy.snapshot(bad, tmp_path / "policy")
-
-
-def test_missing_toolchain_lock_is_refused(tmp_path):
-    cfg = make_cfg(tmp_path, {"policy": {"public": public_spec()}})
-    with pytest.raises(policy.PolicyRefused):
-        policy.toolchain_lock_digest(cfg)
+def test_snapshot_uses_the_manifest_tree_not_a_default(world, tmp_path):
+    cfg, inst = world
+    other = install.Install(**{**{k: getattr(inst, k) for k in install.FIELDS}, "policy_tree": "1" * 40})
+    with pytest.raises(gitenv.GitError):
+        policy.snapshot(cfg, other, tmp_path / "policy")
+    assert not (tmp_path / "policy").exists()
 
 
 GOOD = json.loads((REAL_PUBLIC / "gates.json").read_text())

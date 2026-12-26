@@ -25,6 +25,9 @@ GITLINK = "160000"
 ALLOWED_MODES = {REGULAR, EXECUTABLE, SYMLINK}
 MAX_LINK_TARGET = 4096
 MAX_LINK_HOPS = 40
+MAX_DEPTH = 64
+MAX_PATH_BYTES = 4096
+LISTING_BYTES_PER_ENTRY = 128 + MAX_PATH_BYTES  # bound on one ls-tree record
 
 
 class TreeRefused(Exception):
@@ -72,12 +75,14 @@ def caseless(text):
 
 # ---- listing and checks (pure; nothing touches the filesystem) ----
 
-def parse_ls_tree(raw):
-    """Parse `git ls-tree -r -z -l --full-tree` output."""
+def parse_ls_tree(raw, max_entries=None):
+    """Parse `git ls-tree -r -z -l --full-tree` output, refusing past `max_entries`."""
     if raw and not raw.endswith(b"\0"):
         raise TreeRefused("truncated tree listing")
     entries = []
     for record in raw.split(b"\0")[:-1]:
+        if max_entries is not None and len(entries) >= max_entries:
+            raise TreeRefused(f"more than {max_entries} entries")
         meta, tab, path = record.partition(b"\t")
         parts = meta.split()
         if not tab or len(parts) != 4:
@@ -94,6 +99,8 @@ def parse_ls_tree(raw):
 
 
 def check_path(raw):
+    if len(raw) > MAX_PATH_BYTES or raw.count(b"/") >= MAX_DEPTH:
+        raise TreeRefused(f"path too long or too deep: {raw[:80]!r}")
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
@@ -213,28 +220,46 @@ class BlobReader:
 
 # ---- writing ----
 
-def _open_dir(root_fd, parts, cache):
-    key = tuple(parts)
-    if key in cache:
-        return cache[key]
-    parent = root_fd if not parts else _open_dir(root_fd, parts[:-1], cache)
-    if parts:
-        name = parts[-1]
-        try:
-            os.mkdir(name, 0o755, dir_fd=parent)
-        except FileExistsError:
-            pass
-        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
-                     dir_fd=parent)
-        cache[key] = fd
-        return fd
-    return root_fd
+def _open_parent(root_fd, parts):
+    """Open (creating as needed) the directory `parts` below root, never following
+    a link. Returns a new descriptor; at most two are open at any time."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.dup(root_fd)
+    try:
+        for name in parts:
+            try:
+                os.mkdir(name, 0o755, dir_fd=fd)
+            except FileExistsError:
+                pass
+            child = os.open(name, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _write_file(parent, name, mode, data):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(name, flags, mode, dir_fd=parent)
+    try:
+        os.fchmod(fd, mode)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
 
 
 def materialise(git_dir, tree_ish, dest, max_bytes, max_entries, allow_symlinks=True):
-    """Write `tree_ish` from `git_dir` into the new directory `dest`."""
-    listing = gitenv.run(git_dir, "ls-tree", "-r", "-z", "-l", "--full-tree", tree_ish)
-    entries = sorted(parse_ls_tree(listing), key=lambda e: e.path)
+    """Write `tree_ish` from `git_dir` into the new directory `dest`.
+
+    Every check runs before `dest` is created; on a refusal nothing is written.
+    """
+    listing = gitenv.run(git_dir, "ls-tree", "-r", "-z", "-l", "--full-tree", tree_ish,
+                         limit=max_entries * LISTING_BYTES_PER_ENTRY)
+    entries = sorted(parse_ls_tree(listing, max_entries), key=lambda e: e.path)
     check_bounds(entries, max_bytes, max_entries)
     check_collisions([entry.path for entry in entries])
     links = [entry for entry in entries if entry.mode == SYMLINK]
@@ -250,31 +275,25 @@ def materialise(git_dir, tree_ish, dest, max_bytes, max_entries, allow_symlinks=
 
         os.mkdir(dest, 0o700)  # must not already exist
         root_fd = os.open(dest, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        cache = {}
         try:
-            for entry in entries:
+            for entry in entries:  # regular files first, links last: nothing is written through one
                 if entry.mode == SYMLINK:
                     continue
                 parts = entry.path.split("/")
-                parent = _open_dir(root_fd, parts[:-1], cache)
-                mode = 0o755 if entry.mode == EXECUTABLE else 0o644
-                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
-                fd = os.open(parts[-1], flags, mode, dir_fd=parent)
+                parent = _open_parent(root_fd, parts[:-1])
                 try:
-                    os.fchmod(fd, mode)
-                    data = reader.read(entry)
-                    view = memoryview(data)
-                    while view:
-                        view = view[os.write(fd, view):]
+                    mode = 0o755 if entry.mode == EXECUTABLE else 0o644
+                    _write_file(parent, parts[-1], mode, reader.read(entry))
                 finally:
-                    os.close(fd)
+                    os.close(parent)
             for entry in links:
                 parts = entry.path.split("/")
-                parent = _open_dir(root_fd, parts[:-1], cache)
-                os.symlink(targets[entry.path], parts[-1], dir_fd=parent)
+                parent = _open_parent(root_fd, parts[:-1])
+                try:
+                    os.symlink(targets[entry.path], parts[-1], dir_fd=parent)
+                finally:
+                    os.close(parent)
         finally:
-            for fd in cache.values():
-                os.close(fd)
             os.close(root_fd)
         reader.close()
     manifest = Manifest(tuple(entries))
@@ -328,18 +347,25 @@ def verify(root, manifest):
         raise ManifestMismatch(f"directories differ: {extra[:5]}")
 
 
+def walk_nofollow(root):
+    """Yield (path, lstat) for everything below root, children before parents.
+    Classification uses lstat only; links are never followed or descended."""
+    with os.scandir(root) as listing:
+        items = list(listing)
+    for item in items:
+        st = item.stat(follow_symlinks=False)
+        if stat.S_ISDIR(st.st_mode):
+            yield from walk_nofollow(item.path)
+        yield item.path, st
+
+
 def freeze(root):
-    """Remove every write bit, files first, then directories bottom-up."""
-    for dirpath, dirnames, filenames in os.walk(root, topdown=False, followlinks=False):
-        for name in filenames:
-            full = os.path.join(dirpath, name)
-            st = os.lstat(full)
-            if stat.S_ISREG(st.st_mode):
-                os.chmod(full, 0o555 if st.st_mode & stat.S_IXUSR else 0o444)
-        for name in dirnames:
-            full = os.path.join(dirpath, name)
-            if not os.path.islink(full):
-                os.chmod(full, 0o555)
+    """Remove every write bit: files, then directories bottom-up, then root."""
+    for path, st in walk_nofollow(root):
+        if stat.S_ISREG(st.st_mode):
+            os.chmod(path, 0o555 if st.st_mode & stat.S_IXUSR else 0o444)
+        elif stat.S_ISDIR(st.st_mode):
+            os.chmod(path, 0o555)
     os.chmod(root, 0o555)
 
 
@@ -347,10 +373,14 @@ def thaw_and_remove(root):
     """Remove a frozen tree created by this runner."""
     if not os.path.lexists(root):
         return
-    for dirpath, dirnames, _ in os.walk(root, followlinks=False):
-        os.chmod(dirpath, 0o700)
-        for name in dirnames:
-            full = os.path.join(dirpath, name)
-            if not os.path.islink(full):
-                os.chmod(full, 0o700)
+    _thaw(root)
     shutil.rmtree(root)
+
+
+def _thaw(directory):
+    os.chmod(directory, 0o700)
+    with os.scandir(directory) as listing:
+        items = list(listing)
+    for item in items:
+        if stat.S_ISDIR(item.stat(follow_symlinks=False).st_mode):
+            _thaw(item.path)

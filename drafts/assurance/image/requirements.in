@@ -1,4 +1,6 @@
-# Z0 compiles this into requirements.lock with hashes (see README), reviews it
-# and commits the lock to theseus-assurance. The runner records its blob ID.
+# Top-level gate tools. Z0 compiles this into requirements.lock (README,
+# "Install", step 2), with every transitive dependency pinned and hashed, for
+# CPython 3.12 on x86_64 manylinux. The lock is reviewed and committed to
+# theseus-assurance before the image is built.
 pytest==8.4.1
 ruff==0.12.0

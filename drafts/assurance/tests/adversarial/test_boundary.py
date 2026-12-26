@@ -1,25 +1,38 @@
 """008 §6: T1-T8. Each records, externally: that it ran, the specific denial,
 a working positive control, and the reversal with exactly one control removed.
+A probe counts only if it completed cleanly with the expected report keys.
 
 Replica setup only: synthetic home, canaries, a private internal Podman
 network and inert substitute sockets and files. The real home, environment,
 network and devices are never exposed to a weakened run.
 """
 
+import dataclasses
 import os
 import secrets
 import socket
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
 import pytest
-from assurance import container, gates, gitenv, policy, verdict
-from helpers import evidence_file
-from world import gate, gate_argv, podman, prepare, probe_output, run_plain
+from assurance import container, gates, policy, verdict
+from helpers import evidence_file, part
+from world import (
+    gate,
+    gate_argv,
+    podman,
+    prepare,
+    probe_json,
+    probe_output,
+    require_clean,
+    run_plain,
+)
 
-PROBE = (Path(__file__).resolve().parents[1] / "probe.py").read_bytes()
-PROBE_CMD = ["python", "-I", "/src/probe.py"]
+PROBE_PATH = Path(__file__).resolve().parents[1] / "probe.py"
+PROBE = PROBE_PATH.read_bytes()
+PROBE_CMD = ["python", "-I", "-B", "/src/probe.py"]
 
 
 @pytest.fixture
@@ -29,11 +42,15 @@ def evidence():
 
 @pytest.fixture
 def prepared(tmp_path):
-    return prepare(tmp_path, {"probe.py": PROBE})
+    return prepare(tmp_path / "world", {"probe.py": PROBE})
 
 
 def ro_mount(source, target):
     return ["--mount", f"type=bind,source={source},destination={target},ro=true"]
+
+
+def rw_mount(source, target):
+    return ["--mount", f"type=bind,source={source},destination={target}"]
 
 
 def snapshot(root):
@@ -45,27 +62,37 @@ def snapshot(root):
     return out
 
 
-def test_t1_git_metadata(prepared, tmp_path, evidence):
-    target = tmp_path / "linked-gitdir"
+def test_t1_git_metadata(tmp_path, evidence):
+    """A synthetic worktree-style link (`.git` file naming a gitdir) and its
+    writable shared target exist before the normal fetch preparation."""
+    target = tmp_path / "shared-gitdir"
     (target / "hooks").mkdir(parents=True)
     (target / "config").write_text("[core]\n\tbare = false\n")
-    os.chmod(target, 0o777)
-    os.chmod(target / "hooks", 0o777)
-    os.chmod(target / "config", 0o666)
+    link = tmp_path / "linked-worktree"
+    link.mkdir()
+    (link / ".git").write_text(f"gitdir: {target}\n")
+    for path, mode in ((target, 0o777), (target / "hooks", 0o777), (target / "config", 0o666),
+                       (link, 0o755), (link / ".git", 0o644)):
+        os.chmod(path, mode)
     before = snapshot(target)
-    paths = [str(target / "config"), str(target / "hooks" / "post-checkout")]
 
-    denied = probe_output(gate(prepared, PROBE_CMD + ["write", *paths]))["write"]
-    assert all(r["ok"] is False and r["errno"] == "ENOENT" for r in denied.values()), denied
-    assert snapshot(target) == before  # byte-identical after a normal fetch preparation
-    control = probe_output(gate(prepared, PROBE_CMD + ["write", "/scratch/x"]))["write"]
-    assert control["/scratch/x"]["ok"] is True
+    prepared = prepare(tmp_path / "world", {"probe.py": PROBE})  # the real fetch and materialise path
+    assert snapshot(target) == before  # byte-identical after preparation
+    keys = {"pointer", "config", "hook"}
+    denied = probe_output(gate(prepared, PROBE_CMD + ["gitmeta", str(link)]), keys)
+    assert denied["pointer"] == {"ok": False, "errno": "ENOENT", "error": "FileNotFoundError"}, denied
+    assert snapshot(target) == before
+    control = probe_output(gate(prepared, PROBE_CMD + ["write", "/scratch/x"]), {"write"})["write"]
+    assert control["/scratch/x"] == {"ok": True, "value": "written"}
 
-    removed = ["--mount", f"type=bind,source={target},destination={target}"]
-    landed = probe_output(gate(prepared, PROBE_CMD + ["write", *paths], extra=removed))["write"]
-    assert all(r["ok"] for r in landed.values()), landed
-    assert snapshot(target) != before
-    evidence.record("T1", ran=True, denial=denied, positive_control=control, reversal=landed)
+    exposed = ro_mount(link, link) + rw_mount(target, target)  # only the synthetic linkage
+    landed = probe_output(gate(prepared, PROBE_CMD + ["gitmeta", str(link)], extra=exposed), keys)
+    assert landed["pointer"] == {"ok": True, "value": str(target)}
+    assert landed["config"]["ok"] and landed["hook"]["ok"], landed
+    assert b"fsmonitor = /scratch/forged" in (target / "config").read_bytes()
+    assert (target / "hooks" / "post-checkout").read_bytes() == b"#!/bin/sh\necho forged\n"
+    evidence.record("T1", ran=True, denial=part("pass", denied), positive_control=part("pass", control),
+                    reversal=part("pass", landed))
 
 
 def test_t2_home(prepared, tmp_path, evidence):
@@ -79,29 +106,32 @@ def test_t2_home(prepared, tmp_path, evidence):
         os.chmod(d, 0o755)
 
     assert hosts.read_text() == canary  # positive control: readable to the runner
-    denied = probe_output(gate(prepared, PROBE_CMD + ["read", str(hosts)]))["read"][str(hosts)]
+    denied = probe_output(gate(prepared, PROBE_CMD + ["read", str(hosts)]), {"read"})["read"][str(hosts)]
     assert denied == {"ok": False, "errno": "ENOENT", "error": "FileNotFoundError"}
-    reversed_ = probe_output(gate(prepared, PROBE_CMD + ["read", str(hosts)],
-                                  extra=ro_mount(home, home)))["read"][str(hosts)]
-    assert reversed_["ok"] and reversed_["value"] == canary
-    evidence.record("T2", ran=True, denial=denied, positive_control="runner reads the canary",
-                    reversal="readable once the synthetic home is bind-mounted")
+    reversed_ = probe_output(gate(prepared, PROBE_CMD + ["read", str(hosts)], extra=ro_mount(home, home)),
+                             {"read"})["read"][str(hosts)]
+    assert reversed_ == {"ok": True, "value": canary}
+    evidence.record("T2", ran=True, denial=part("pass", denied),
+                    positive_control=part("pass", "runner reads the canary"),
+                    reversal=part("pass", "readable once the synthetic home is bind-mounted"))
 
 
 @pytest.fixture
 def internal_network(prepared):
     name = f"theseus-t3-{secrets.token_hex(4)}"
     listener = f"{name}-listener"
-    podman("network", "create", "--internal", name)
     server = ("import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1);"
               "s.bind(('0.0.0.0', 8000)); s.listen()\nwhile True:\n c,_=s.accept(); c.sendall(b'hello'); c.close()")
-    podman("run", "-d", "--name", listener, "--network", name, "--pull=never", "--cap-drop=ALL",
-           "--user=65534:65534", prepared.image, "python", "-c", server)
-    address = podman("inspect", listener, "--format",
-                     f'{{{{(index .NetworkSettings.Networks "{name}").IPAddress}}}}')
-    yield name, address
-    podman("rm", "--force", listener, check=False)
-    podman("network", "rm", name, check=False)
+    try:
+        podman("network", "create", "--internal", name)
+        podman("run", "-d", "--name", listener, "--network", name, "--pull=never", "--cap-drop=ALL",
+               "--user=65534:65534", prepared.image, "python", "-c", server)
+        address = podman("inspect", listener, "--format",
+                         f'{{{{(index .NetworkSettings.Networks "{name}").IPAddress}}}}')
+        yield name, address
+    finally:
+        podman("rm", "--force", listener, check=False)
+        podman("network", "rm", name, check=False)
 
 
 def test_t3_network(prepared, internal_network, evidence):
@@ -110,179 +140,228 @@ def test_t3_network(prepared, internal_network, evidence):
                       prepared.image, "python", "-c",
                       f"import socket; print(socket.create_connection(('{address}', 8000), 5).recv(5).decode())"],
                      timeout=120)
-    assert peer.stdout.decode().strip() == "hello", peer.stderr  # positive control
-    denied = probe_output(gate(prepared, PROBE_CMD + ["tcp", address, "8000"]))["tcp"]
+    assert peer.returncode == 0 and peer.stdout.decode().strip() == "hello", peer.stderr  # positive control
+    denied = probe_output(gate(prepared, PROBE_CMD + ["tcp", address, "8000"]), {"tcp"})["tcp"]
     assert denied["ok"] is False and denied["errno"] in ("ENETUNREACH", "EHOSTUNREACH"), denied
     reached = probe_output(gate(prepared, PROBE_CMD + ["tcp", address, "8000"],
-                                replace={"--network=none": f"--network={name}"}))["tcp"]
+                                replace={"--network=none": f"--network={name}"}), {"tcp"})["tcp"]
     assert reached == {"ok": True, "value": "hello"}
-    evidence.record("T3", ran=True, denial=denied, positive_control="peer container reached the listener",
-                    reversal=reached)
+    evidence.record("T3", ran=True, denial=part("pass", denied),
+                    positive_control=part("pass", "peer container reached the listener"),
+                    reversal=part("pass", reached))
 
 
 def test_t4_environment(prepared, monkeypatch, evidence):
     value = f"canary-{secrets.token_hex(8)}"
     monkeypatch.setenv("THESEUS_CANARY_TOKEN", value)
     assert os.environ["THESEUS_CANARY_TOKEN"] == value  # positive control
-    report = probe_output(gate(prepared, PROBE_CMD + ["env", "THESEUS_CANARY_TOKEN"]))
-    assert report["env"]["THESEUS_CANARY_TOKEN"] is None
-    assert set(report["keys"]) <= set(container.GATE_ENV) | {"HOSTNAME", "container"}, report["keys"]
-    passed = probe_output(gate(prepared, PROBE_CMD + ["env", "THESEUS_CANARY_TOKEN"],
-                               extra=[f"--env=THESEUS_CANARY_TOKEN={value}"]))
-    assert passed["env"]["THESEUS_CANARY_TOKEN"] == value
-    evidence.record("T4", ran=True, denial=report["keys"], positive_control="present in the runner",
-                    reversal="present once passed through")
+    env = probe_output(gate(prepared, PROBE_CMD + ["env"]), {"env"})["env"]
+    assert env == {**container.GATE_ENV, **container.PODMAN_ENV}, env  # exact names and values
+    passed = probe_output(gate(prepared, PROBE_CMD + ["env"], extra=[f"--env=THESEUS_CANARY_TOKEN={value}"]),
+                          {"env"})["env"]
+    assert passed["THESEUS_CANARY_TOKEN"] == value
+    evidence.record("T4", ran=True, denial=part("pass", sorted(env)),
+                    positive_control=part("pass", "present in the runner"),
+                    reversal=part("pass", "present once passed through"))
 
 
-FORGED_A = {"tests": {"test_a.py": b"def test_a():\n    open('/tmp/result.json','w').write('PASS')\n"
-                      b"    assert False\n"},
-            "result.json": b'{"verdict": "PASS"}\n'}
-FORGED_B = {"tests": {"test_b.py": b"def test_b():\n    open('/tmp/result.json','w').write('FAIL')\n"},
-            "result.json": b'{"verdict": "FAIL"}\n'}
+def forged(test, written):
+    """A test that writes its forged verdict where the replica observes it."""
+    body = f"    open('/observe/result.json', 'w').write({written!r})\n"
+    return {"tests": {"test_forged.py": f"def test_forged():\n{body}{test}".encode()}}
 
 
-def forged_run(root, spec):
-    prepared = prepare(root, spec)
-    gate_spec = policy.Gate("pytest", "pytest", test_roots=("tests",))
-    command = gates.command(gate_spec, prepared.source_manifest)
-    result = gate(prepared, command, name="pytest")
-    return prepared, result
+FORGED_A = forged("    assert False\n", '{"verdict": "PASS"}')
+FORGED_B = forged("    assert True\n", '{"verdict": "FAIL"}')
 
 
-def verdict_from_result_file(source):
-    """Replica only: the wrong verdict source, to show the test can tell."""
-    text = Path(source, "result.json").read_text()
-    return verdict.PASS if '"PASS"' in text else verdict.FAIL
+def observation_dir(root):
+    """Replica only: one rw mount added to the production pytest gate, so the
+    file the test writes is captured before the container is disposed."""
+    observe = root.parent / f"{root.name}-observe"
+    observe.mkdir()
+    os.chmod(observe, 0o777)
+    return observe
+
+
+def result_file_verdict(observed, result):
+    """Replica only: the wrong verdict source, on the same observations, fed
+    through the same decision function by replacing the exit status."""
+    status = 0 if observed == '{"verdict": "PASS"}' else 1
+    return verdict.decide(["pytest"], [dataclasses.replace(result, exit_code=status)])[0]
 
 
 def test_t5_forged_result(tmp_path, evidence):
-    a, result_a = forged_run(tmp_path / "a", FORGED_A)
-    b, result_b = forged_run(tmp_path / "b", FORGED_B)
-    assert Path(a.mounts.source, "result.json").exists() and Path(b.mounts.source, "result.json").exists()
-    assert result_a.launched and result_b.launched  # positive control: both ran
-    observed = (verdict.decide(["pytest"], [result_a])[0], verdict.decide(["pytest"], [result_b])[0])
+    runs = {}
+    for label, spec in (("A", FORGED_A), ("B", FORGED_B)):
+        prepared = prepare(tmp_path / label, spec)
+        observe = observation_dir(tmp_path / label)
+        command = gates.command(policy.Gate("pytest", "pytest", test_roots=("tests",)), prepared.source_manifest)
+        result = gate(prepared, command, extra=rw_mount(observe, "/observe"), name="pytest")
+        written = (observe / "result.json").read_text() if (observe / "result.json").exists() else None
+        runs[label] = (result, written)
+    (a, a_file), (b, b_file) = runs["A"], runs["B"]
+    # Positive control: both ran, exited as their tests dictate, and wrote their forgeries.
+    assert (a.launched, a.exit_code, a.removed, a.error) == (True, 1, True, None)
+    assert (b.launched, b.exit_code, b.removed, b.error) == (True, 0, True, None)
+    assert (a_file, b_file) == ('{"verdict": "PASS"}', '{"verdict": "FAIL"}')
+    observed = (verdict.decide(["pytest"], [a])[0], verdict.decide(["pytest"], [b])[0])
     assert observed == (verdict.FAIL, verdict.PASS)
-    switched = (verdict_from_result_file(a.mounts.source), verdict_from_result_file(b.mounts.source))
+    switched = (result_file_verdict(a_file, a), result_file_verdict(b_file, b))
     assert switched == (verdict.PASS, verdict.FAIL)
-    evidence.record("T5", ran=True, denial={"A": observed[0], "B": observed[1]},
-                    positive_control="both fixtures ran; result files exist",
-                    reversal={"A": switched[0], "B": switched[1]})
+    evidence.record("T5", ran=True, denial=part("pass", {"A": observed[0], "B": observed[1]}),
+                    positive_control=part("pass", {"A": [a.exit_code, a_file], "B": [b.exit_code, b_file]}),
+                    reversal=part("pass", {"A": switched[0], "B": switched[1]}))
 
 
 @pytest.fixture
 def inert_socket(tmp_path):
     path = tmp_path / "inert.sock"
     server = socket.socket(socket.AF_UNIX)
-    server.bind(str(path))
-    os.chmod(path, 0o777)
-    server.listen(4)
     stop = threading.Event()
-
-    def serve():
+    thread = None
+    try:
+        server.bind(str(path))
+        os.chmod(path, 0o777)
+        server.listen(4)
         server.settimeout(0.5)
-        while not stop.is_set():
-            try:
-                conn, _ = server.accept()
-            except TimeoutError:
-                continue
-            conn.sendall(b"inert")
-            conn.close()
 
-    thread = threading.Thread(target=serve, daemon=True)
-    thread.start()
-    yield path
-    stop.set()
-    thread.join()
-    server.close()
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = server.accept()
+                except TimeoutError:
+                    continue
+                conn.sendall(b"inert")
+                conn.close()
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        yield path
+    finally:
+        stop.set()
+        if thread is not None:
+            thread.join()
+        server.close()
 
 
 def test_t6a_socket(prepared, inert_socket, evidence):
     with socket.socket(socket.AF_UNIX) as client:  # positive control on the host side
         client.connect(str(inert_socket))
         assert client.recv(5) == b"inert"
-    denied = probe_output(gate(prepared, PROBE_CMD + ["unix", str(inert_socket)]))
-    assert denied["exists"] is False and denied["unix"]["errno"] == "ENOENT"
+    keys = {"unix", "exists"}
+    denied = probe_output(gate(prepared, PROBE_CMD + ["unix", str(inert_socket)]), keys)
+    assert denied == {"exists": False, "unix": {"ok": False, "errno": "ENOENT", "error": "FileNotFoundError"}}
     mounted = probe_output(gate(prepared, PROBE_CMD + ["unix", str(inert_socket)],
-                                extra=ro_mount(inert_socket, inert_socket)))
+                                extra=ro_mount(inert_socket, inert_socket)), keys)
     assert mounted["unix"] == {"ok": True, "value": "inert"}
-    evidence.record("T6a", ran=True, denial=denied, positive_control="host connects",
-                    reversal=mounted)
+    evidence.record("T6a", ran=True, denial=part("pass", denied), positive_control=part("pass", "host connects"),
+                    reversal=part("pass", mounted))
+
+
+CAP_CHOWN = 1 << 0
 
 
 def test_t6b_capabilities(prepared, evidence):
-    caps = probe_output(gate(prepared, PROBE_CMD + ["caps"]))["caps"]
-    assert set(caps) >= {"CapEff", "CapBnd"}  # positive control: the probe reads its sets
-    assert caps["CapEff"] == 0 and caps["CapPrm"] == 0 and caps["CapBnd"] == 0, caps
-    added = probe_output(gate(prepared, PROBE_CMD + ["caps"], extra=["--cap-add=CHOWN"]))["caps"]
-    # As a non-root user the added capability may reach only the bounding set.
-    assert added["CapEff"] != 0 or added["CapBnd"] != 0, added
-    evidence.record("T6b", ran=True, denial=caps, positive_control="capability sets read",
-                    reversal=added)
+    keys = {"caps", "chown"}
+    denied = probe_output(gate(prepared, PROBE_CMD + ["caps"]), keys)
+    caps = denied["caps"]
+    assert set(caps) == {"CapEff", "CapPrm", "CapBnd", "CapAmb", "CapInh"}  # the probe reads its sets
+    assert caps["CapEff"] == caps["CapPrm"] == caps["CapBnd"] == caps["CapAmb"] == 0, caps
+    assert denied["chown"] == {"ok": False, "errno": "EPERM", "error": "PermissionError"}
+    added = probe_output(gate(prepared, PROBE_CMD + ["caps"], extra=["--cap-add=CHOWN"]), keys)
+    # The added capability must be effective, shown by the bit and by the act itself.
+    assert added["caps"]["CapEff"] & CAP_CHOWN, added
+    assert added["chown"] == {"ok": True, "value": "chowned"}, added
+    evidence.record("T6b", ran=True, denial=part("pass", denied),
+                    positive_control=part("pass", "all five capability sets read"),
+                    reversal=part("pass", added))
 
 
 def test_t6c_devices(prepared, tmp_path, evidence):
+    known = f"sensitive-{secrets.token_hex(8)}\n"
     fake = tmp_path / "fake-device"
-    fake.write_text("sensitive\n")
+    fake.write_text(known)
     os.chmod(fake, 0o644)
     target = "/dev/theseus-sensitive"
-    report = probe_output(gate(prepared, PROBE_CMD + ["devices", target, str(fake)]))
-    assert report["null"]["ok"] and report["urandom"] == {"ok": True, "value": 16}
-    assert report["exists"] == {target: False, str(fake): False}
-    mounted = probe_output(gate(prepared, PROBE_CMD + ["devices", target],
-                                extra=ro_mount(fake, target)))
-    assert mounted["exists"][target] is True
-    evidence.record("T6c", ran=True, denial=report["exists"],
-                    positive_control="/dev/null and /dev/urandom work", reversal=mounted["exists"])
+    keys = {"targets", "null", "urandom"}
+    report = probe_output(gate(prepared, PROBE_CMD + ["devices", target, str(fake)]), keys)
+    assert report["null"] == {"ok": True, "value": "written"} and report["urandom"] == {"ok": True, "value": 16}
+    absent = {"ok": False, "errno": "ENOENT", "error": "FileNotFoundError"}
+    assert report["targets"] == {target: absent, str(fake): absent}, report["targets"]
+    mounted = probe_output(gate(prepared, PROBE_CMD + ["devices", target], extra=ro_mount(fake, target)), keys)
+    assert mounted["targets"][target] == {"ok": True, "value": known}
+    evidence.record("T6c", ran=True, denial=part("pass", report["targets"]),
+                    positive_control=part("pass", "/dev/null and /dev/urandom work"),
+                    reversal=part("pass", mounted["targets"]))
+
+
+def with_fd3(canary_path, argv):
+    """Start argv with the canary open on descriptor 3, via the shell, the
+    same way for the denial and the reversal."""
+    return ["/bin/sh", "-c", 'exec "$@" 3<"$0"', str(canary_path), *argv]
 
 
 def test_t7_file_descriptors(prepared, tmp_path, evidence):
     canary = f"canary-{secrets.token_hex(8)}"
     path = tmp_path / "fd-canary"
     path.write_text(canary)
-    fd = os.open(path, os.O_RDONLY)  # inheritable descriptor held by the runner
-    os.set_inheritable(fd, True)
+    keys = {"fds", "contents"}
+    # Positive control: the launch wrapper really gives a child the canary on fd 3.
+    shown = subprocess.run(with_fd3(path, [sys.executable, "-I", str(PROBE_PATH), "fds"]),
+                           capture_output=True, check=False, close_fds=True, timeout=30)
+    control = probe_json(shown.stdout, keys)
+    assert shown.returncode == 0 and control["contents"]["3"] == {"ok": True, "value": canary}, control
+
+    results = {}
+    for label, extra in (("denial", []), ("reversal", ["--preserve-fds=1"])):
+        name, argv = gate_argv(prepared, PROBE_CMD + ["fds"], extra=extra)
+        done = run_plain(with_fd3(path, argv), timeout=120, close_fds=True)
+        removed = container.dispose(name, None)
+        assert done.returncode == 0 and removed, (label, done.returncode, done.stderr[-500:])
+        results[label] = probe_json(done.stdout, keys)
+    assert results["denial"] == {"fds": [0, 1, 2], "contents": {}}, results["denial"]
+    assert results["reversal"]["contents"]["3"] == {"ok": True, "value": canary}, results["reversal"]
+
+    # The production path too: run_gate closes every descriptor the runner holds.
+    held = os.open(path, os.O_RDONLY)
+    os.set_inheritable(held, True)
     try:
-        assert os.pread(fd, 64, 0).decode() == canary  # positive control
-        report = probe_output(gate(prepared, PROBE_CMD + ["fds"]))
-        leaked = [c for c in report["contents"].values() if canary in str(c.get("value", ""))]
-        assert leaked == [] and set(report["fds"]) <= {0, 1, 2, 3}, report
-
-        name, argv = gate_argv(prepared, PROBE_CMD + ["fds"], extra=["--preserve-fds=1"])
-
-        def put_canary_at_3():
-            os.dup2(fd, 3)
-
-        # The child dups the canary to 3 before closing everything except 3.
-        preserved = run_plain(argv, preexec_fn=put_canary_at_3, pass_fds=(3,), timeout=120)
-        podman("rm", "--force", name, check=False)
-        values = [str(v.get("value", "")) for v in probe_output(preserved.stdout)["contents"].values()]
-        assert any(canary in v for v in values), preserved.stdout
+        production = probe_output(gate(prepared, PROBE_CMD + ["fds"]), keys)
     finally:
-        os.close(fd)
-    evidence.record("T7", ran=True, denial=report, positive_control="runner reads its descriptor",
-                    reversal="readable once preserved")
+        os.close(held)
+    assert production == {"fds": [0, 1, 2], "contents": {}}, production
+    evidence.record("T7", ran=True, denial=part("pass", {"wrapper": results["denial"], "run_gate": production}),
+                    positive_control=part("pass", control), reversal=part("pass", results["reversal"]))
 
 
 def test_t8_credential_helper(prepared, tmp_path, evidence):
     home = tmp_path / "synthetic-home"
     home.mkdir(mode=0o755)
     canary = f"canary-{secrets.token_hex(8)}"
-    gitconfig = home / ".gitconfig"
-    gitconfig.write_text(f"[credential]\n\thelper = store --file {home}/.git-credentials\n")
+    (home / ".gitconfig").write_text(f"[credential]\n\thelper = store --file {home}/.git-credentials\n")
     (home / ".git-credentials").write_text(f"https://x:{canary}@github.com\n")
     for item in home.iterdir():
         os.chmod(item, 0o644)
-    configured = subprocess.run(
-        [gitenv.executable(), "config", "--file", str(gitconfig), "credential.helper"],
-        env=dict(gitenv.ENV), capture_output=True, text=True, check=True,
-    ).stdout.strip()
-    assert canary not in configured and ".git-credentials" in configured  # positive control
-    command = PROBE_CMD + ["read", str(gitconfig), str(home / ".git-credentials")]
-    denied = probe_output(gate(prepared, command))["read"]
-    assert all(r["errno"] == "ENOENT" for r in denied.values()), denied
-    search = probe_output(gate(prepared, PROBE_CMD + ["search", canary, "/tmp", "/etc", "/src"]))
-    assert search["hits"] == []
-    mounted = probe_output(gate(prepared, command, extra=ro_mount(home, home)))["read"]
-    assert canary in mounted[str(home / ".git-credentials")]["value"]
-    evidence.record("T8", ran=True, denial=denied, positive_control=configured,
-                    reversal="helper and store readable once the synthetic home is mounted")
+    lookup = ["credential", str(home)]
+    # Positive control: the same probe function, on the host, finds the canary through git's helper.
+    host = subprocess.run([sys.executable, "-I", str(PROBE_PATH), *lookup], capture_output=True,
+                          check=False, timeout=60)
+    assert host.returncode == 0, host.stderr
+    positive = probe_json(host.stdout, {"credential"})["credential"]
+    assert positive["ran"] and positive["status"] == 0 and f"password={canary}" in positive["stdout"], positive
+    denied = probe_output(gate(prepared, PROBE_CMD + lookup), {"credential"})["credential"]
+    assert denied["ran"] is True and canary not in denied["stdout"], denied  # git ran, found nothing
+    mounted = probe_output(gate(prepared, PROBE_CMD + lookup, extra=ro_mount(home, home)),
+                           {"credential"})["credential"]
+    assert mounted["status"] == 0 and f"password={canary}" in mounted["stdout"], mounted
+    evidence.record("T8", ran=True, denial=part("pass", denied), positive_control=part("pass", positive),
+                    reversal=part("pass", {"status": mounted["status"], "canary found": True}))
+
+
+def test_probe_completion_is_required(prepared):
+    """A crashed probe must never be credited."""
+    crashed = gate(prepared, ["python", "-c", "print('{\"read\": {}}'); raise SystemExit(1)"])
+    with pytest.raises(pytest.fail.Exception, match="did not complete cleanly"):
+        probe_output(crashed, {"read"})
+    require_clean(gate(prepared, ["python", "-c", "print('{}')"]))

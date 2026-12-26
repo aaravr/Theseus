@@ -1,8 +1,11 @@
 """008 §3-§4: container settings and the approved commands, as argv."""
 
+import time
+
 import pytest
 from assurance import container, gates, policy
 from assurance import materialise as m
+from assurance.container import GateResult, _observe, _Output
 
 LIMITS = policy.Limits(deadline_seconds=5, output_bytes=4096, pids=64, memory_mb=256,
                        cpus=1.0, tmpfs_mb=32)
@@ -20,7 +23,7 @@ def test_required_settings_are_present(argv):
     for flag in ("--pull=never", "--network=none", "--read-only", "--cap-drop=ALL",
                  "--security-opt=no-new-privileges", "--user=65534:65534", "--pids-limit=64",
                  "--memory=256m", "--cpus=1.0", "--http-proxy=false", "--image-volume=ignore",
-                 "--read-only-tmpfs=false"):
+                 "--read-only-tmpfs=false", "--unsetenv-all", "--no-hosts", "--memory-swap=256m"):
         assert flag in argv, flag
     assert argv[argv.index(IMAGE) + 1:] == ["python", "-c", "0"]
 
@@ -65,7 +68,7 @@ def manifest(*paths):
 def test_pytest_command_ignores_candidate_configuration():
     gate = policy.Gate("pytest", "pytest", test_roots=("tests",))
     assert gates.command(gate, manifest()) == [
-        "python", "-I", "-m", "pytest", "-c", "/policy/pytest.ini", "--rootdir=/src",
+        "python", "-I", "-B", "-m", "pytest", "-c", "/policy/pytest.ini", "--rootdir=/src",
         "--noconftest", "-p", "no:cacheprovider", "/src/tests",
     ]
 
@@ -90,5 +93,58 @@ def test_ruff_with_no_files_is_refused_not_discovered():
 
 def test_secret_scan_walks_the_manifest():
     assert gates.command(policy.Gate("secret-scan", "secret_scan"), manifest()) == [
-        "python", "-I", "/policy/secret_scan.py", "/manifest/source.json", "/src",
+        "python", "-I", "-B", "/policy/secret_scan.py", "/manifest/source.json", "/src",
     ]
+
+
+def good_inspect():
+    return {
+        "Image": IMAGE,
+        "Config": {"User": container.GATE_USER,
+                   "Env": [f"{k}={v}" for k, v in {**container.GATE_ENV, **container.PODMAN_ENV}.items()]},
+        "HostConfig": {"NetworkMode": "none", "ReadonlyRootfs": True, "PidsLimit": 64,
+                       "Memory": 256 * 1024 * 1024, "SecurityOpt": ["no-new-privileges"]},
+        "Mounts": [{"Destination": d, "RW": False} for d in container.READ_ONLY_MOUNTS],
+    }
+
+
+def test_inspected_settings_match():
+    assert container.settings_problems(good_inspect(), IMAGE, LIMITS) == []
+
+
+@pytest.mark.parametrize("change, label", [
+    (lambda i: i.update(Image="b" * 64), "image"),
+    (lambda i: i["Config"].update(User="0:0"), "user"),
+    (lambda i: i["Config"]["Env"].append("PYTHON_VERSION=3.12.11"), "environment"),
+    (lambda i: i["Config"].update(Env=[e.replace("C.UTF-8", "C") for e in i["Config"]["Env"]]), "environment"),
+    (lambda i: i["HostConfig"].update(NetworkMode="slirp4netns"), "network"),
+    (lambda i: i["HostConfig"].update(ReadonlyRootfs=False), "read-only root"),
+    (lambda i: i["HostConfig"].update(PidsLimit=0), "pids limit"),
+    (lambda i: i["HostConfig"].update(Memory=0), "memory"),
+    (lambda i: i["HostConfig"].update(SecurityOpt=[]), "no-new-privileges"),
+    (lambda i: i["Mounts"][0].update(RW=True), "/src is not mounted read-only"),
+    (lambda i: i["Mounts"].pop(), "/manifest is not mounted read-only"),
+])
+def test_each_inspected_difference_is_reported(change, label):
+    info = good_inspect()
+    change(info)
+    problems = container.settings_problems(info, IMAGE, LIMITS)
+    assert len(problems) == 1 and label in problems[0], problems
+
+
+class FakeProcess:
+    def __init__(self, exits_at):
+        self.exits_at = exits_at
+
+    def poll(self):
+        return 0 if time.monotonic() >= self.exits_at else None
+
+
+def test_exit_seen_after_the_deadline_is_a_timeout():
+    now = time.monotonic()
+    result = GateResult("g")
+    _observe(result, FakeProcess(now - 1), _Output(10), LIMITS, now - 0.5)
+    assert result.timed_out is True
+    result = GateResult("g")
+    _observe(result, FakeProcess(now - 1), _Output(10), LIMITS, now + 5)
+    assert result.timed_out is False

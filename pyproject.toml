@@ -9,4 +9,3 @@ dev = ["pytest>=8.4", "ruff>=0.8"]
 [tool.pytest.ini_options]
 # drafts/ holds unapproved runner code whose tests run only by Z0's hand (008 §Roles).
 testpaths = ["tests"]
-norecursedirs = ["drafts", ".git", ".venv"]

@@ -1,10 +1,12 @@
-# Built only by theseus-launcher through build.sh: base by digest, no network,
-# no candidate context, no home, no credentials. Only the resulting image ID runs.
+# Built only by image/build.sh, as theseus-launcher, with --network=none.
+# Installs only the verified wheelhouse: no index, no source builds, every
+# distribution pinned and hash-checked against the approved lock.
 ARG BASE
 FROM ${BASE}
 COPY requirements.lock /build/requirements.lock
 COPY wheels/ /build/wheels/
-RUN python -m pip install --no-cache-dir --no-index --require-hashes --no-deps \
-        --find-links /build/wheels -r /build/requirements.lock \
+RUN python -m pip install --no-cache-dir --no-index --no-deps --only-binary=:all: \
+        --require-hashes --find-links /build/wheels -r /build/requirements.lock \
+    && python -m pip check \
     && rm -rf /build
 USER 65534:65534

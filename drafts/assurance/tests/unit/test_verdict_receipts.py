@@ -4,7 +4,7 @@ import json
 import os
 
 import pytest
-from assurance import pipeline, receipts
+from assurance import cli, config, install, pipeline, receipts
 from assurance.container import GateResult
 from assurance.verdict import FAIL, PASS, decide
 
@@ -107,3 +107,46 @@ def test_receipt_holds_no_output(tmp_path):
     result = GateResult("pytest", launched=True, exit_code=0, removed=True, output=b"secret-ish")
     receipt = receipts.append(tmp_path, body(gates=[result.evidence()]))
     assert "secret-ish" not in json.dumps(receipt)
+
+
+def test_blank_line_is_rejected(tmp_path):
+    receipts.append(tmp_path, body())
+    path = tmp_path / receipts.FILE
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(receipts.ChainBroken, match="empty line"):
+        receipts.verify_chain(tmp_path)
+
+
+def test_partial_last_line_is_rejected(tmp_path):
+    receipts.append(tmp_path, body())
+    receipts.append(tmp_path, body(candidate_sha="c1"))
+    path = tmp_path / receipts.FILE
+    path.write_bytes(path.read_bytes()[:-10])
+    with pytest.raises(receipts.ChainBroken, match="partial line"):
+        receipts.verify_chain(tmp_path)
+
+
+def test_whole_line_tail_loss_is_why_append_only_is_required(tmp_path):
+    """Chain verification alone accepts a valid prefix. This is the documented
+    limit; the append-only attribute is what prevents it, and the runner
+    refuses a receipts file without it."""
+    receipts.append(tmp_path, body())
+    receipts.append(tmp_path, body(candidate_sha="c1"))
+    path = tmp_path / receipts.FILE
+    path.write_bytes(path.read_bytes().split(b"\n")[0] + b"\n")
+    assert receipts.verify_chain(tmp_path) == 1
+    assert receipts.append_only(path) is False
+
+
+def test_cli_refuses_a_receipts_file_without_append_only(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    (state / "evidence").mkdir(parents=True)
+    receipts.append(state / "evidence", body())
+    cfg = config.Config("file:///x", state, tmp_path, 1, 1)
+    installed = install.Install(1, "0" * 40, "0" * 40, "0" * 40, "0" * 40, "0" * 40,
+                                "x@sha256:" + "0" * 64, "0" * 64, str(tmp_path))
+    monkeypatch.setattr(cli, "require_runner_identity", lambda: None)
+    monkeypatch.setattr(cli.config, "load", lambda path: cfg)
+    monkeypatch.setattr(cli.install, "load", lambda: installed)
+    with pytest.raises(SystemExit, match="append-only"):
+        cli.main(["check-receipt", "--seq", "0"], runner_dir=str(tmp_path))

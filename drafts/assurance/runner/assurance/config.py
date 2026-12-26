@@ -13,8 +13,6 @@ from pathlib import Path
 from . import pathguard
 
 URL = re.compile(r"^(?:https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|file:///[A-Za-z0-9._/-]+)$")
-SHA1 = re.compile(r"^[0-9a-f]{40}$")
-IMAGE_ID = re.compile(r"^[0-9a-f]{64}$")
 
 
 class ConfigError(Exception):
@@ -26,16 +24,11 @@ class Config:
     repo_url: str            # trusted Theseus repository; candidate input never names it
     state_dir: Path          # mirror.git, runs/, evidence/
     assurance_git_dir: Path  # bare clone of theseus-assurance, installed by Z0
-    assurance_revision: str  # the approved revision
-    image_id: str            # approved gate image, by content ID
     max_tree_bytes: int
     max_tree_entries: int
 
 
-FIELDS = {
-    "repo_url", "state_dir", "assurance_git_dir", "assurance_revision",
-    "image_id", "max_tree_bytes", "max_tree_entries",
-}
+FIELDS = {"repo_url", "state_dir", "assurance_git_dir", "max_tree_bytes", "max_tree_entries"}
 
 
 def _int(data, key, low, high):
@@ -53,26 +46,25 @@ def parse(data):
     for key in ("state_dir", "assurance_git_dir"):
         if not isinstance(data[key], str) or not data[key].startswith("/"):
             raise ConfigError(f"{key} must be an absolute path")
-    if not isinstance(data["assurance_revision"], str) or not SHA1.match(data["assurance_revision"]):
-        raise ConfigError("assurance_revision must be a full commit ID")
-    if not isinstance(data["image_id"], str) or not IMAGE_ID.match(data["image_id"]):
-        raise ConfigError("image_id must be a 64-hex image ID")
     return Config(
         repo_url=data["repo_url"],
         state_dir=Path(data["state_dir"]),
         assurance_git_dir=Path(data["assurance_git_dir"]),
-        assurance_revision=data["assurance_revision"],
-        image_id=data["image_id"],
         max_tree_bytes=_int(data, "max_tree_bytes", 1, 4 << 30),
         max_tree_entries=_int(data, "max_tree_entries", 1, 1_000_000),
     )
 
 
 def load(path):
+    """Load the configuration and keep the guard's canonical paths, not the given ones."""
     real = pathguard.require_trusted_file(path)
     with open(real, "rb") as handle:
         data = json.load(handle)
     cfg = parse(data)
-    pathguard.require_trusted_dir(cfg.state_dir)
-    pathguard.require_trusted_dir(cfg.assurance_git_dir)
-    return cfg
+    return Config(
+        repo_url=cfg.repo_url,
+        state_dir=Path(pathguard.require_trusted_dir(cfg.state_dir)),
+        assurance_git_dir=Path(pathguard.require_trusted_dir(cfg.assurance_git_dir)),
+        max_tree_bytes=cfg.max_tree_bytes,
+        max_tree_entries=cfg.max_tree_entries,
+    )
