@@ -1,0 +1,2 @@
+# The runner runs on the host /usr/bin/python3 (3.10 on Ubuntu 22.04).
+target-version = "py310"

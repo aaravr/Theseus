@@ -1,0 +1,4 @@
+# Z0 compiles this into requirements.lock with hashes (see README), reviews it
+# and commits the lock to theseus-assurance. The runner records its blob ID.
+pytest==8.4.1
+ruff==0.12.0

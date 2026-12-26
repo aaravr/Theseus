@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "limits": {
+    "deadline_seconds": 600,
+    "output_bytes": 1048576,
+    "pids": 256,
+    "memory_mb": 2048,
+    "cpus": 2,
+    "tmpfs_mb": 256
+  },
+  "gates": [
+    {"name": "pytest", "kind": "pytest", "test_roots": ["tests"]},
+    {"name": "ruff", "kind": "ruff", "select": ["E4", "E7", "E9", "F"], "suffixes": [".py"]},
+    {"name": "secret-scan", "kind": "secret_scan"}
+  ]
+}

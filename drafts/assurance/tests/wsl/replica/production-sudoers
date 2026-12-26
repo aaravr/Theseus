@@ -1,0 +1,1 @@
+Defaults:agent-sim timestamp_timeout=0, timestamp_type=tty

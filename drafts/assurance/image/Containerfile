@@ -1,0 +1,10 @@
+# Built only by theseus-launcher through build.sh: base by digest, no network,
+# no candidate context, no home, no credentials. Only the resulting image ID runs.
+ARG BASE
+FROM ${BASE}
+COPY requirements.lock /build/requirements.lock
+COPY wheels/ /build/wheels/
+RUN python -m pip install --no-cache-dir --no-index --require-hashes --no-deps \
+        --find-links /build/wheels -r /build/requirements.lock \
+    && rm -rf /build
+USER 65534:65534
