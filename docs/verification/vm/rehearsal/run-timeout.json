@@ -1,0 +1,8 @@
+{
+ "purpose": "rehearsal negative control: a subject that outlives its limit must be killed, including a child that left its session, cleaned up and recorded as failed; earns no credit",
+ "argv": ["sh", "-c", "setsid sleep 600 & sleep 600"],
+ "user": "tester",
+ "timeout_s": 10,
+ "expected_status": 0,
+ "outputs": []
+}
