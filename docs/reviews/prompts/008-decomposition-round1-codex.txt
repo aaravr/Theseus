@@ -2,7 +2,7 @@ You are Codex, the independent reviewer for the 008 remediation scope in this re
 
 STATIC REVIEW ONLY. Read files with read-only commands (cat, sed -n, grep, git show, git diff, git log) only. Do not execute repository code, builds, Podman or network calls. Do not edit any file except the one review file below. Do not commit. Do not change any status.
 
-Under review (git diff 4fabd1a~1..HEAD, documents only):
+Under review (git diff 4fabd1a..HEAD, documents only):
 - docs/decisions/0006-008-decomposition.md and 0007-verification-environment.md (Z0's recorded decisions; check they are recorded faithfully and consistently, not whether Z0 should have made them);
 - docs/increments/008-decomposition.md (components, cycle method, execution environments, red/green rules, findings map);
 - docs/increments/008a-runner-core.md, 008b-test-integrity.md, 008c-wsl-acceptance.md;
