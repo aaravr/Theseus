@@ -1,115 +1,239 @@
-# 008 decomposition: components, cycles, findings map
+# 008 decomposition: components, verification, obligations
 
-Authority: ADR 0006 (Z0, 2026-12-26). The parent, `008-isolation-boundary.md`, stays `blocked` with its budget exhausted. Its plan (§1–§9) is still the specification. Nothing here relaxes it.
+Authority: ADR 0006 and ADR 0007 (Z0, 2026-12-26). The parent, `008-isolation-boundary.md`, stays `blocked` with its budget exhausted. Its plan (§1–§9) is still the specification. Nothing here relaxes it. Revised after `docs/reviews/008-decomposition-round1-codex.md` (DR below).
 
-## Components
+Sources: R1 = `008-round1-codex.md`, R2 = `008-round2-codex.md`, DR = `008-decomposition-round1-codex.md`, with B/SF/N for blocking, should-fix and nit.
+
+## 1. Components
 
 | | Component | Scope | Brief |
 |---|---|---|---|
-| A | Runner core correctness | Complete Git output verification, deadline semantics, lifecycle and cleanup, build identity, revision binding, receipt validity | `008a-runner-core.md` |
-| B | Verification test integrity | Adversarial fixtures, non-vacuous controls and reversals, descriptor and credential-helper checks, existing regression failures | `008b-test-integrity.md` |
-| C | WSL2 operational acceptance | W1–W5 evidence binding, precise denial classification, installation procedures, the owner-operated runbook | `008c-wsl-acceptance.md` |
+| A | Runner core correctness | Git output, deadline, lifecycle and cleanup, build identity, revision binding, receipt validity | `008a-runner-core.md` |
+| B | Verification test integrity | Adversarial and integration fixtures, non-vacuous controls and reversals, descriptor and credential-helper checks, regressions | `008b-test-integrity.md` |
+| C | WSL2 operational acceptance | W1–W5 evidence, denial classification, installation and the owner-operated runbook | `008c-wsl-acceptance.md` |
 
-**Order.** A, then B, then C. Each branches from the previous component's reviewed head. B's fixtures exercise A's interfaces, and C's runbook installs A's runner.
+**Order.** A, then B, then C. Each branches from the previous component's reviewed head.
 
-**0A.R completion** needs all three reviewed GO and executably verified, then one combined run: integration, adversarial and W1–W5, from a single reviewed revision, giving a COMPLETE evidence summary. Then Z0's formal acceptance.
+**0A.R completion** has three steps:
+1. All three components reach component GO, with every obligation closed (§6).
+2. One combined run from a single reviewed revision:
+   - in the sealed VM: every unit, integration and adversarial test, every synthetic case (SN), and every replica reversal;
+   - on the workstation: every W1–W5 production denial and positive.
+   It must give a COMPLETE evidence summary, with nothing skipped and nothing missing.
+3. Z0's formal acceptance.
 
-## How each cycle works
+W2 and W5 stay INCOMPLETE until actually demonstrated. No disposition makes them COMPLETE.
 
-1. **One cycle covers at most three findings from the map.** Claude writes the failing tests first and commits them (`Coded-By: claude`).
-2. **Red.** Z0 runs those tests in the sealed environment (below) on the unchanged code and records that they fail for the stated reason. A test that already passes doesn't count as evidence for its finding.
-3. **Fix.** Claude makes the smallest change that resolves the findings, with no unrelated edits.
-4. **Review.** Codex reviews the cycle read-only, against the findings it targets plus any regression. It records RESOLVED, PARTLY or NOT for each.
-5. **Green.** Z0 runs the reviewed revision in the same sealed baseline and records green, then sets the map row's outcome.
+## 2. Verification methods
 
-Each component has its own repair limit, approved by Z0 (ADR 0007): two CHANGES rounds across all its cycles, then `blocked` and escalation to Z0. Mini-cycles get no extra budget. The parent's spent budget is never reused or reset.
+Each obligation (§6) names exactly one primary method.
 
-## Execution environments (ADR 0007)
+| Code | Method | Used for | What counts |
+|---|---|---|---|
+| RG | Red/green | A runner or procedure defect | The target tests are reviewed, then fail on the unchanged code for the stated obligation (red). After the reviewed fix they pass (green). The tests are unchanged between the two runs (§4) |
+| DF | Discrimination against seeded faults | A defective test. The test itself is the subject | A frozen outer check runs the subject test against (a) the reviewed implementation, where it must pass, and (b) each named seeded fault for that obligation, where it must fail at its target check. The old subject must demonstrably fail to discriminate, by passing on a fault or erroring on the correct code. The new subject must discriminate. Only the subject changes |
+| SN | Synthetic cases | Evidence logic and procedures that a correct workstation cannot exercise | Paired valid and invalid synthetic inputs, each with an exact expected result, run in the VM before any real acceptance |
+| WS | Workstation acceptance | Real installation, production denials and positive controls | The reviewed procedure, run by Z0 on the workstation, authenticating at a terminal. Captured directly into protected storage (C-01). It is separate from the sealed red/green runs |
+| RC | Regression confirmation | Already resolved by inspection | One green run of the existing tests on the reviewed revision. A test-based item also gets a DF run. There is no artificial red |
+| ST | Static | Documentation | The component reviewer confirms the exact text |
+| DZ | Z0 disposition | Only where Z0 explicitly decides | Recorded in the outcome log with the reason. It never converts INCOMPLETE W2 or W5 evidence to COMPLETE |
 
-| Use | Environment |
+**Seeded faults** are small reviewed patches in `drafts/assurance/verification/faults/<obligation>-<n>.patch`. Each one removes or weakens exactly one control, for example dropping `--noconftest` or skipping the absence query. They are applied only inside the sealed VM, to a scratch copy, never to the reviewed tree or to production. The fault catalogue, the outer check's command and its expected observations are frozen with the cycle's test review.
+
+## 3. Environments and routing
+
+| Step | Where |
 |---|---|
-| Security-sensitive verification: Podman fixtures, adversarial T1–T8, control-removal experiments | A disposable Linux VM (Hyper-V, or an equivalent isolated hypervisor), restored from a sealed checkpoint |
-| Ordinary reviewed unit tests | The VM, or a fresh WSL2 distribution restored from a sealed export. Residual risk recorded: a WSL2 distribution shares the utility VM's kernel with production |
-| W1–W5 production denials and positive controls | The actual workstation, under the owner-operated runbook (008c) |
-| W1–W5 reversals (weakened controls) | Disposable replicas only, never production |
+| RG, DF and SN runs, including Podman fixtures, adversarial T1–T8, seeded faults and altered-input cases | The sealed VM (Hyper-V, or an equivalent isolated hypervisor), disconnected |
+| Synthetic privileged rehearsal: installation as a synthetic launcher user, `build.sh` offline, the runbook dry run with negative cases | The sealed VM, as its own root and a synthetic `theseus-launcher` |
+| Weakened W controls (W1, W4 and W5 reversals; the relaxed W3 guard) | Disposable replicas inside the sealed VM only |
+| Ordinary unit tests needing no Podman and no privilege | The sealed VM, or the WSL2 scratch distribution, but only if every WSL seal check in §4 passes. Otherwise the VM |
+| WS: reviewed real installation, W1–W5 production denials and positive controls, Z0 terminal authentication | The actual workstation |
+| W2 before-results | Historical only. Interop is never re-enabled |
 
-**Feasibility check, by Z0 in an elevated Windows PowerShell:** `Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All`. Hyper-V needs Windows Pro, Enterprise or Education. If it is unavailable, an equivalent hypervisor that coexists with WSL2 (for example VirtualBox 7 or VMware Workstation 17, on the Windows Hypervisor Platform) is used, and the choice is recorded.
+Until a VM backend is confirmed (Hyper-V feasibility, ADR 0007), no RG, DF or SN run happens. If no isolated hypervisor is available, Z0 is asked to decide.
 
-**Golden baseline, built once and sealed.**
-1. **Base:** Ubuntu 22.04 server image, verified by its published SHA-256. Packages pinned: `git`, `podman`, `python3`, `python3-pytest`, `uidmap`, `slirp4netns`. One user, `tester`, with no sudo, no credentials and no SSH keys.
-2. **Gate test image:** built inside the VM from the reviewed lock and verified wheelhouse (ADR 0004), plus the pinned Python base pulled once by digest.
-3. **Baseline manifest**, recorded with its SHA-256 before sealing:
-   - the image hash
-   - `dpkg-query -W` output
-   - `python3 --version`
-   - `podman version`
-   - `git --version`
-   - the test image ID
-   - the wheelhouse hashes
-4. **Seal:** remove the network adapter, or attach the VM only to a Hyper-V Private switch, then take the checkpoint `golden`. For WSL2: `wsl --export` to a sealed tar, with its SHA-256 recorded.
+## 4. Sealed baseline and each run
 
-**Each run.**
+**Built once, then sealed.** The seal has to include every offline input that any run needs:
+- the Ubuntu 22.04 server image, checked against its published SHA-256
+- pinned `git`, `podman`, `python3`, `python3-pytest`, `uidmap`, `slirp4netns` and `crun`
+- the gate test image, built from the reviewed lock and verified wheelhouse (ADR 0004)
+- the pinned Python base image
+- the replica base image and the built replica image (its `apt` step needs network, so it is done before sealing)
+- the users: `tester` (no sudo) and the synthetic `theseus-launcher`, with no credentials, keys or tokens
+
+Z0 records the baseline manifest and its SHA-256:
+- the image hash
+- `dpkg-query -W`
+- the tool versions
+- the image IDs
+- the wheelhouse hashes
+- `findmnt -rn`
+- `ip -o link`
+- `ip route`
+
+Then Z0 removes all network adapters and takes the checkpoint `golden`, recording its ID.
+
+**Seal checks, done by Z0 before any reviewed code runs, with the VM's and Windows' own tools.** The runner is never used for these.
+
+- **Windows side (Hyper-V):**
+  - `Get-VMNetworkAdapter -VMName <vm>` is empty.
+  - `Get-VMIntegrationService` shows Guest Service Interface disabled.
+  - Enhanced session mode is off.
+  - The restored checkpoint ID equals the recorded one.
+  - Exactly three disks are attached: the system disk, the input disk (read-only) and a fresh output disk.
+- **Inside, as root, before the input disk is mounted:**
+  - `ip -o link` shows only `lo`, and `ip route` is empty.
+  - `findmnt -rn` equals the sealed list.
+  - No `~/.ssh`, credential helpers, tokens or agent sockets exist for any user.
+  - `env` for `tester` holds only the sealed values.
+  - The baseline manifest, recomputed, has the recorded hash.
+- **WSL2 scratch only:**
+  - `/proc/sys/fs/binfmt_misc/WSLInterop` is absent.
+  - `findmnt -rn` shows no `drvfs`, `9p` or `/mnt/wsl` entries.
+  - There is no `/run/user/*/ssh-agent*` and no forwarded agent.
+  - Tests run under `unshare -rn`, and `ip route` inside that is empty.
+  - Input arrives by `wsl -d <d> -u tester -- sh -c 'cat > in.bundle' < in.bundle` and output leaves by the reverse. Nothing is mounted.
+  - Any failed check means the VM is used instead.
+
+**Each run:**
 1. Restore `golden`.
-2. Attach one read-only input disk holding the reviewed `git bundle`.
-3. Clone it inside with `--no-local` and check the commit ID.
-4. Run as `tester`.
-5. Write results to a separate output disk. Detach it and record it Windows-side.
-6. Discard the VM state.
+2. Run the seal checks.
+3. Attach the input disk read-only. It holds the reviewed `git bundle` and its SHA-256.
+4. Verify the hash, `git clone --no-local`, check the commit ID, and `git archive` into `tester`'s home.
+5. Run the frozen invocation as `tester`.
+6. Write the reports to the output disk, then detach it.
+7. Discard the state.
 
-**Red/green rules (checked by Z0 and by the reviewer).**
-- **Same tests.** `git rev-parse <red>:drafts/assurance/tests` equals the same at `<green>`. Only files outside `tests/` may differ, and only as the reviewed correction.
-- **Same baseline.** Both runs name the same baseline manifest hash.
-- **Red must fail for the property.** Run with `--junitxml`. Each target test's outcome must be `failure`, not `error` or `skipped`, and its message must contain the assertion stated in the cycle. A collection or fixture error makes the red run invalid. It is fixed, re-reviewed and re-run, and it never counts as red.
-- **Green must pass** the same targets, with no new failures elsewhere in the suite.
+## 5. Cycles and evidence
 
-## Findings map
+**A cycle covers at most three obligations.**
+1. **Tests and checks.** Claude commits the target tests (RG), or the subject tests, seeded faults and outer check (DF), or the synthetic cases (SN), with `Coded-By: claude`.
+2. **Test review.** Codex reviews them read-only, before any red. It checks that each target observes its obligation, preconditions are separated (below), and the frozen invocation and expected observations are complete.
+3. **Red**, or the DF baseline: Z0 runs it in the sealed environment.
+4. **Fix.** Claude makes the smallest change. RG changes only implementation files. DF changes only the named subject tests.
+5. **Fix review.** Codex reviews the fix read-only.
+6. **Green.** Z0 runs it in the same baseline with the same invocation.
 
-R1 = `008-round1-codex.md`, R2 = `008-round2-codex.md`. B = blocking, SF = should-fix, N = nit. Executable verification is the planned test or step. Z0 runs it in the disposable environment (D), or on the workstation (W) for C. The outcome column is filled from the component's independent review and Z0's green run. Every outcome is open until then.
+A CHANGES verdict at either review counts toward the component's two rounds (ADR 0007). Mini-cycles get no budget of their own. **Component GO** is a final Codex review of the component's whole diff, confirming that each of its obligations is closed. It is distinct from a cycle review.
 
-| Finding | Summary | Comp. | Executable verification (planned) | Review outcome |
+**Making red mean the property.** Target checks use `require("<obligation>", condition, detail)`, which raises `ObligationFailed` tagged `[<obligation>]`. Prerequisites use `precondition(...)`, which raises `PreconditionFailed`. Each target test also asserts its positive control and its clean teardown. A red counts only if both of these hold:
+- each target node failed with `ObligationFailed` carrying its own tag;
+- no `PreconditionFailed`, setup error, collection error, or other exception occurred in that node.
+
+**Run record** `run.json`, written for every run:
+- the reviewed commit, and `git rev-parse <commit>:drafts/assurance/tests`
+- the exact invocation and its hash
+- the baseline manifest hash
+- the target node IDs and their obligation tags
+- the seeded faults applied (for DF)
+- the complete JUnit XML, with every node ID and outcome, skips and errors included
+- any non-JUnit operational evidence files, with their hashes
+
+**Red/green comparison**, checked by Z0 and by the reviewer:
+- The same baseline hash and invocation hash.
+- The same `tests` tree for RG. For DF, only the named subject files differ.
+- The same complete node inventory, with no missing and no duplicate IDs.
+- Every non-target node has the same outcome in both runs.
+- Every target node goes from `ObligationFailed[tag]` to passed.
+- Zero skips anywhere.
+- Records are rejected if they are missing or duplicated, or if they are bound to a different commit, baseline or invocation.
+
+Records go to `docs/verification/008/<cycle>/` and are append-only.
+
+## 6. Obligations
+
+Each obligation is one independently checkable case. The outcome is filled only from the outcome log (§7).
+
+### A · Runner core
+
+| ID | Obligation | Source | Method | Env |
 |---|---|---|---|---|
-| R1-B1 / R2-B1 | Git output: EOF, reader errors, partial listing accepted | A | Unit: read failure between NUL records with git exit 0 is refused before materialise (D) | open |
-| R1-B1 / R2-B2 | Deadline: clock read before poll; late zero timely | A | Unit: poll spanning the deadline counts as timeout (D) | open |
-| R1-B2 / R2-B2 | Disposal: rm failure, swallowed wait timeout, kill/wait exceptions, rm timeout | A | Unit with fault-injected Podman client: each fault gives unconfirmed removal, FAIL and kept inputs (D) | open |
-| R1-B2 / R2-B2 | Test-side teardown (T3 network, T7 container) on timeout or partial setup | B | Adversarial: teardown verified by independent query after forced failure (D) | open |
-| R1-B2 / R2-B2 | Replica teardown on timeout | C | Replica helper: timeout path removes and checks the container (W) | open |
-| R1-B3 / R2-B3 | Build identity: replacement refs and link blobs in build.sh and install | A | Unit: replacement ref and 120000 entry refused by both; staged bytes compared with IDs (D) | open |
-| R1-B3 / R2-B9 | Stale-image fixture fails in setup (missing parent) | B | Integration: the stale-image test reaches the label check (D) | open |
-| R1-B4 | Effective limits, scratch separation, exact gate environment | A | Integration: effective UID, NoNewPrivs, cgroup memory, CPU and pids, separate scratch across two gates (D) | open |
-| R1-B4 / R2-SF2 | PYTHONDONTWRITEBYTECODE restored for subprocesses | A | Integration: environment check includes it; a subprocess writes no bytecode (D) | open |
-| R1-B5 / R2-B5 | Brief absence self-confirming; selection copied from receipt | A | Integration: omitted known brief, changed selection and drift are each VOID through check_receipt (D) | open |
-| R1-B6 | T1 linked gitdir | B | Resolved by inspection (R2). Adversarial T1 red/green on reviewed revision (D) | inspection: RESOLVED; exec open |
-| R1-B7 | T5 forged result | B | Resolved by inspection (R2). Adversarial T5 (D) | inspection: RESOLVED; exec open |
-| R1-B8 / R2-B6 | T3/T4 reversals rejected by production settings check | B | Adversarial: reversal validates exactly the one intended setting difference (D) | open |
-| R1-B8 / R2-B7 | T7 enumeration duplicate descriptor; T8 accepts any git run | B | Adversarial T7 denial equals [0,1,2] after closure check; T8 requires the specific no-credential outcome (D) | open |
-| R1-B9 / R2-B8 | Evidence without observation: policy-edit reversal, private-policy search, hang watcher | B | Integration: same-fixture paired runs; watcher matches parent/child and sessions, propagates errors (D) | open |
-| R1-B10 / R2-B9 | INV-01 attribution, path normalisation, per-gate uniqueness, approved rule change | B | Integration: ignores only in hostile variant; exactly one clean observation per gate; diagnostic removed by rule change (D) | open |
-| R2-B9 | test_materialise expects old message (regression) | B | Unit: specific refusal message and no-write check (D) | open |
-| R2-B4 | Protected test copy trusted too early | C | Disposable environment (above) plus runbook: verified bytes before privileged use; same for runner install (W) | open |
-| R1-B11 / R2-B10 | WSL evidence: trusted origin, UID and source binding, duplicate and conflict rejection, clean replica exits | C | Summariser unit tests plus replica runs (D, W) | open |
-| R1-B12 / R2-B11 | W1: invalidation status, enforced immediacy, effective policy by Z0 | C | positive_controls w1 (W) | open |
-| R1-B13 / R2-B11 | W2: protected attributable before-results with real versions; ENOEXEC strict; interop not re-enabled | C | Workstation W2 (W); stays failed or incomplete until shown | open |
-| R1-B14 / R2-B12 | W3: real launcher assets, exact modes and mount, actual errno; guard on same ext4 fixture | C | positive_controls w3 and workstation W3 (W) | open |
-| R1-B14 | gate.py bootstrap before imports; canonical config paths | A | Resolved by inspection (R2 B14 note). Unit: bootstrap refusal cases (D) | inspection: PARTLY; exec open |
-| R1-B15 / R2-B13 | W4: complete listener inventory incl. systemd sockets, Desktop state, inaccessible config is incomplete | C | Workstation W4 with Z0-verified inventory (W) | open |
-| R1-B16 / R2-B14 | W5: absence vs inaccessible, unmet su reported incomplete, exact synthetic identities kept | C | Workstation W5, positive_controls w5, replica W5 (W) | open |
-| R2-B15 | Runbook order: launcher paths, state before config, session and assets before probes, wheel checks stop on mismatch, pinned compiler | C | Z0 dry run of the runbook on a disposable distribution (D) | open |
-| R1-SF1 / R2-SF1 | Streamed bounded preparation | A | Unit: wide and deep trees refused within bounds; partial cleanup (D) | open |
-| R1-SF2 / R2-SF2 | Git 2.34 fsmonitor, Podman 3.4 flags, cgroups, fd preservation | A | Disposable checks per flag; unsupported control fails closed (D) | open |
-| R1-SF3 / R2-SF3 | Executable modes, base interpreter is CPython 3.12 | C | Install step check (W) | open |
-| R1-SF4 / R2-SF4 | Receipts append-only and gaps | A | Resolved by inspection (R2). Unit tests (D) | inspection: RESOLVED; exec open |
-| R1-SF5 / R2-SF5 | README holds: format gate, 0A exit, agents excluded from assurance, 007 authorship, D11/0B hold | C | Static review | open |
-| R2-SF6 | Preparation failures (Podman timeout, inspect shape) as typed refusals with a record | A | Unit: each failure yields a refused receipt (D) | open |
-| R1-N1 | Explicit container name; one capture helper | B | Resolved by inspection (R2) | inspection: RESOLVED |
-| R1-N2 | pytest discovery narrowed | — | Resolved by inspection (R2). Root `make check` unchanged | inspection: RESOLVED |
-| R2-N3 | Runbook text: partial W2 history; summariser argument order | C | Static review | open |
+| A-01 | Gate output: the pipe still open after the client exits gives FAIL, "not fully observed" | R1-B1, R2 table 1 | RC | VM |
+| A-02 | Gate output: a reader exception gives FAIL with the error recorded | R1-B1 | RC | VM |
+| A-03 | Gate output: a final overflowing chunk is counted, giving overflow and FAIL | R1-B1 | RC | VM |
+| A-04 | Deadline: the time is sampled after exit is observed. A zero exit seen after the deadline, and a poll spanning it, give a timeout | R1-B1, R2-B2 | RG | VM |
+| A-05 | Git output: explicit EOF and reader success are required. A reader failure gives GitError, and the child is terminated and reaped. A zero-exit Git with a read failure between NUL records is refused before materialisation, and no gate launches | R2-B1 | RG | VM |
+| A-06 | Disposal: a kill fault, a bounded reap timeout, and an exception from `process.kill` or `wait` never skip `rm` | R1-B2, R2-B2 | RG | VM |
+| A-07 | Disposal: an `rm` failure or timeout still leads to the independent absence query. Failed removal with confirmed absence is recorded separately. A query fault means unconfirmed | R2-B2 | RG | VM |
+| A-08 | Disposal: an interruption during cleanup still leaves the absence query run, and the interruption is re-raised | R2-B2 | RG | VM |
+| A-09 | Uncertain removal: FAIL is recorded, no further gate is launched, and inputs are kept frozen. These are three separate assertions | R1-B2, R2-B2 | RG | VM |
+| A-10 | Build: `build.sh` reads Git with the same isolated semantics as installation (no replace objects, no system or global config) | R2-B3 | RG | VM |
+| A-11 | Build and install: a Containerfile or lock entry that is not a regular blob (for example mode 120000) is refused | R2-B3 | RG | VM |
+| A-12 | Build: the staged bytes are hashed and compared with the approved blob IDs before use. A safely ignored replacement ref and actually substituted bytes are told apart | R2-B3, DR-B5 | RG | VM |
+| A-13 | A stale image label (another revision or lock) is refused before launch, with a refused receipt and no gate run | R1-B3, DR-B5 | RG | VM |
+| A-14 | The real `build.sh` runs offline in the VM. There is no proxy or credential in its environment, and a wheel missing from the lock is refused | R1-B4, DR-B5 | RG | VM |
+| A-15 | Effective container state across two gates: UID, NoNewPrivs, cgroup memory, CPU and pids, read-only mounts, separate scratch | R1-B4, R2-SF2 | RG | VM |
+| A-16 | Exact startup environment: image defaults are removed, `PYTHONDONTWRITEBYTECODE=1` is restored, and a subprocess writes no bytecode | R1-B4, R2-SF2 | RG | VM |
+| A-17 | Brief selection is supplied independently at `run` and at `check-receipt`, never copied from the receipt. Verified absence is recomputed | R1-B5, R2-B5 | RG | VM |
+| A-18 | Brief: a link is refused. A known brief wrongly declared absent is refused at issuance and VOID at revalidation | R2-B5 | RG | VM |
+| A-19 | Receipt: inconsistent stage, verdict and usable flags are refused at revalidation | R2-B5 | RG | VM |
+| A-20 | Receipt: one-field drift against a valid control, for each bound field, at both issuance and revalidation | R1-B5, R2-B5 | RG | VM |
+| A-21 | Preparation failures (a Podman timeout, a malformed inspect shape) give a typed refusal and a failed record when storage works | R2-SF6, DR-SF2 | RG | VM |
+| A-22 | Bounded preparation: the run stops early at cumulative path and entry limits before buffering everything. Descriptors are bounded and no links are followed. Wide, deep and partial-cleanup cases | R1-SF1, R2-SF1, DR-SF2 | RG | VM |
+| A-23 | Receipts: gap, partial-line and truncation detection, and append-only enforcement in `run` and `check-receipt` | R1-SF4, R2-SF4, DR-SF2 | RC | VM |
+| A-24 | `gate.py` bootstrap runs before any import, and the configuration keeps canonical paths (runner portion of R1-B14; inspection: resolved) | R1-B14, R2 table 14 | RC | VM |
+| A-25 | Git 2.34 empty `core.fsmonitor`, and Podman 3.4 flags (`--pull=never`, `--unsetenv-all`, tmpfs, bind options, inspect fields, fd preservation): each verified, or an unsupported control fails closed | R1-SF2, R2-SF2 | RG | VM |
 
-A finding found during a cycle gets a new row: R3-…, or the component's review file. A row is closed only by its component's review outcome together with Z0's green run, or by Z0's explicit disposition.
+### B · Test integrity
 
-## Records kept (ADR 0007 §6)
+| ID | Obligation | Source | Method | Env |
+|---|---|---|---|---|
+| B-01 | A probe is credited only after a clean, complete run with exact keys. Crashed, timed-out, overflowing or incomplete reports are rejected, raw subprocess paths included | R1-B8, DR-B6 | DF | VM |
+| B-02 | T1 linked gitdir: the target is unchanged after preparation, scratch succeeds, and the exposed target receives both writes (inspection: resolved) | R1-B6 | DF | VM |
+| B-03 | T5 forged result: exact new files, exits 1 and 0, and both reversals through the same decision (inspection: resolved) | R1-B7 | DF | VM |
+| B-04 | T3 reversal: actual connectivity, with the network setting as the only change. The settings observer accepts exactly that delta and checks every other setting | R2-B6, DR-B6 | DF | VM |
+| B-05 | T4 reversal: the actual token is present, with the environment as the only change, validated the same way | R2-B6, DR-B6 | DF | VM |
+| B-06 | T6b: the effective CHOWN bit and a successful chown on reversal, all sets zero on denial. T6c: ENOENT and the substitute's known bytes | R1-B8, DR-B6 | DF | VM |
+| B-07 | T7: the enumeration descriptor's closure is verified, and the denial is exactly [0, 1, 2]. The same canary descriptor is used on both paths, and the preserving process exits cleanly | R1-B8, R2-B7 | DF | VM |
+| B-08 | T8: stderr is captured, and a specific no-credential outcome is required, rejecting crashes and unrelated fatal errors. The working helper gives the exact canary on reversal | R1-B8, R2-B7 | DF | VM |
+| B-09 | Private-policy search: the same marker and fixture, with only the mount changed. The search is complete and unreadable locations are accounted for | R1-B8, R2-B8 | DF | VM |
+| B-10 | Policy edit: the reversal runs on the same fixture within the same test, and a denial recorded without its reversal is rejected | R1-B9, R2-B8 | DF | VM |
+| B-11 | Hang watcher: the Podman client's own marker is excluded. Parent and child are matched by relationship and sessions, and sampling errors propagate | R1-B9, R2-B8 | DF | VM |
+| B-12 | Late writer: synchronised, with a scratch control, and the manifest verified independently | R1-B9, DR-B6 | DF | VM |
+| B-13 | INV-01 baseline: sibling ignores appear only in the hostile variant, with known-prefix normalisation. Exactly one clean observation per gate, the exact sole diagnostic and verdict reasons, and every other gate clean | R1-B10, R2-B9 | DF | VM |
+| B-14 | INV-01 sensitivity: removing each command protection (`--noconftest`, `--isolated`, the manifest filter) changes the exact observation | R1-B10, DR-B6 | DF | VM |
+| B-15 | An approved rule change removes that specific diagnostic | R1-B3, R2-B9 | DF | VM |
+| B-16 | The stale-image fixture creates its parent, so it reaches the label check. Pairs with A-13 | R2-B9 | DF | VM |
+| B-17 | The stale-ref refusal names the exact reason | R1-B10, DR-B6 | RC | VM |
+| B-18 | `test_materialise`: the current specific refusal message, plus the no-write check | R2-B9 | DF | VM |
+| B-19 | Test-side teardown (T3 peer, listener and network; T7 container; partial setup): named, and independently checked after a forced failure | R1-B2, R2-B2, DR-B5 | DF | VM |
+| B-20 | Explicit container name and one capture helper kept (inspection: resolved) | R1-N1 | RC | VM |
+| B-21 | Root pytest discovery keeps only `testpaths` (inspection: resolved) | R1-N2, DR-SF1 | ST | — |
 
-Kept in git and append-only, for research and experience memory:
-- review files and their prompts (`docs/reviews/`, `docs/reviews/prompts/`)
-- this map's outcome column
-- Z0's red/green results: the junit XML and the baseline manifest hash, under `docs/verification/008/<cycle>/`
-- observations (`docs/research/observations.md`)
+### C · WSL2 acceptance
+
+| ID | Obligation | Source | Method | Env |
+|---|---|---|---|---|
+| C-01 | Evidence is captured directly into protected storage, bound to the run, the reviewed revision, the source and the UID | R1-B11, R2-B10 | SN, then WS | VM, then workstation |
+| C-02 | The summariser rejects missing, duplicate and conflicting records, a failed outer process, and records from another revision or UID | R1-B11, R2-B10, DR-B7 | SN | VM |
+| C-03 | Replica records require a clean outer exit, exactly the expected records and no duplicate keys | R2-B10 | SN | VM |
+| C-04 | Replica teardown on a timeout or partial setup removes the container and confirms its absence | R1-B2, R2-B2 | SN | VM |
+| C-05 | W1: both targets, with seed and invalidation statuses required. An explicit timing criterion. Effective policy, overrides included, verified by Z0. No NOPASSWD | R1-B12, R2-B11 | SN, then WS | VM, then workstation |
+| C-06 | W1 replica: the same-UID cache reversal, for both targets | R1-B12 | SN | VM replica |
+| C-07 | W2: exactly three commands, the literal PowerShell argument, ENOEXEC strictly, and the Linux control. Before-results are protected and attributable, with actual versions. Missing history stays INCOMPLETE. Interop is not re-enabled | R1-B13, R2-B11 | SN, then WS | VM, then workstation |
+| C-08 | W3: the same known launcher files (mirror, policy, image, evidence), the exact mount type and modes, non-creating opens with the actual errno | R1-B14, R2-B12 | SN, then WS | VM, then workstation |
+| C-09 | W3 guard: policy loading and executable selection on the same ext4 fixture, with only the guard relaxed, recorded externally | R1-B14, R2-B12 | SN | VM |
+| C-10 | W4: a complete listener inventory verified by Z0, systemd `ListenStream` included. Inaccessible configuration means INCOMPLETE. Both loopbacks are checked. Omitted-listener and inaccessible-config cases are tested | R1-B15, R2-B13, DR-B7 | SN, then WS | VM, then workstation |
+| C-11 | W4: Desktop integration state verified, both group views, and the launcher's runtime session | R1-B15, R2-B13 | WS | workstation |
+| C-12 | W4 replica: the shared socket and TCP probe reverses, with clean statuses | R1-B15, R2-B13 | SN | VM replica |
+| C-13 | W5: both identities per tool, absence told apart from broken discovery, the exact status, stdout and stderr. "No authentication agent found" is insufficient | R1-B16, R2-B14, DR-B7 | SN, then WS | VM, then workstation |
+| C-14 | W5: an unmet production su is reported INCOMPLETE and never printed as PASS. The synthetic positive's exact identity is kept, and the unsupported-reversal exception (plan §9 W5) is preserved | R1-B16, R2-B14 | SN, then WS | VM replica, then workstation |
+| C-15 | Protected copy and install: exact paths, modes and raw bytes are verified before any import or privilege. Altered inputs are tested | R2-B4, DR-B2 | SN | VM |
+| C-16 | Runbook order: launcher paths, state before config, session and W3 assets before probes, replica output in owned scratch. Wheel verification stops on a mismatch, with a pinned compiler and the transferred set checked against the transitive lock. Negative wheel-set cases, plus a successful offline rehearsal | R2-B15, DR-B7 | SN | VM |
+| C-17 | Independent comparison of the base and the runner path at installation | R2-B3 | SN, then WS | VM, then workstation |
+| C-18 | Executable modes, and the base interpreter confirmed as CPython 3.12 | R1-SF3, R2-SF3 | SN | VM |
+| C-19 | README holds: the format gate, the 0A exit condition, agents excluded from `theseus-assurance`, the 007 authorship check, the D11 and 0B scheduling hold | R1-SF5, R2-SF5 | ST | — |
+| C-20 | Runbook text: partial W2 history described correctly; summariser argument order | R2-N3 | ST | — |
+
+**Cross-cutting**, satisfied by this document and checked at each component GO: DR-B1 (§4), DR-B2 (§3), DR-B3 (§2 DF), DR-B4 (§5), DR-SF1 (stable IDs, §7), DR-N1 (A-24 and C-08/C-09 split; `docs/progress.md`).
+
+## 7. Outcome log (append-only)
+
+One line per event, never edited:
+`YYYY-MM-DD · <ID> · <event: test-review GO/CHANGES, red, DF-baseline, fix-review GO/CHANGES, green, component GO, DZ> · <reference>`
+
+An obligation closes only with a green or WS record and a GO at both its cycle review and its component GO, or with a DZ entry. A finding newly found during a cycle gets a new ID, with the next number in its component.
+
+- 2026-12-26 · all · decomposition round 1 review: CHANGES · `docs/reviews/008-decomposition-round1-codex.md`

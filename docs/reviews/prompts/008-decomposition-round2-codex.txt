@@ -1,0 +1,13 @@
+You are Codex, the independent reviewer for the 008 remediation scope. Claude repaired the decomposition after your round-1 review. This is round 2, the last repair round for these documents. Read OPERATING.md for format; Z0's overrides take precedence:
+
+STATIC REVIEW ONLY: read-only commands; no execution, builds, Podman or network; edit nothing except the review file below; do not commit; change no status.
+
+Under review: git diff b75df92..HEAD (docs/increments/008-decomposition.md rewritten, the three briefs 008a-c, docs/progress.md). Against: your round-1 decomposition review docs/reviews/008-decomposition-round1-codex.md, docs/reviews/008-round1-codex.md and 008-round2-codex.md, the 008 plan docs/increments/008-isolation-boundary.md, and ADR 0006/0007 (Z0's decisions; check faithful implementation, not whether Z0 should have decided them).
+
+Required:
+1. For each of your round-1 decomposition findings (B1-B7, SF1-SF2, N1), state RESOLVED, PARTLY RESOLVED or NOT RESOLVED with file:line evidence.
+2. Re-check that every BLOCKING, SHOULD-FIX and NIT finding from 008-round1-codex.md and 008-round2-codex.md is covered by one or more obligations whose method and environment would actually demonstrate it, with nothing merged away.
+3. Check the verification methods (RG, DF, SN, WS, RC, ST, DZ), the sealed-baseline and seal checks, the cycle and evidence rules and the outcome log for any way a setup error, a changed test, a missing record, production credentials, host mounts or network, or the unverified runner itself could produce credit.
+4. Scope: no new architecture beyond what the obligations need; the seeded-fault catalogue and require/precondition helpers are test infrastructure only.
+
+Write docs/reviews/008-decomposition-round2-codex.md: summary, a status table for your round-1 findings, then any remaining or new findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO lets the briefs move to todo; it approves no implementation.
