@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: blocked
 coder: claude
 reviewer: codex
 round: 0

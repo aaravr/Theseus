@@ -237,3 +237,4 @@ One line per event, never edited:
 An obligation closes only with a green or WS record and a GO at both its cycle review and its component GO, or with a DZ entry. A finding newly found during a cycle gets a new ID, with the next number in its component.
 
 - 2026-12-26 · all · decomposition round 1 review: CHANGES · `docs/reviews/008-decomposition-round1-codex.md`
+- 2026-12-26 · all · decomposition round 2 review: CHANGES (repair limit reached; briefs blocked for Z0 disposition) · `docs/reviews/008-decomposition-round2-codex.md`
