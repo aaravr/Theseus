@@ -3,6 +3,7 @@
 Status: **draft, not in force.**
 - Review round 1: CHANGES (`docs/reviews/vm-procedure-round1-codex.md`).
 - This is the **repair for round 2**, the last permitted round (ADR 0007 §1).
+- Review round 2: CHANGES (`docs/reviews/vm-procedure-round2-codex.md`). **Blocked** at the repair limit, for Z0 disposition.
 - Coder: claude. Reviewer: codex (ADR 0002 and 0007).
 - It implements ADR 0007 §2–3 for the security-sensitive work in 008a–c.
 - It gives no execution credit by itself. Approval of this document authorises no VM creation and no execution. Those remain separate Z0 decisions.
