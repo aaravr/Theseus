@@ -140,7 +140,7 @@ Control-removal tests, which deliberately disable a control, are never part of a
 
 ## 7. What remains semantic
 
-SOLID, KISS, YAGNI, the soundness of abstractions, naming, and whether a test change weakens behaviour are all judged by independent review from a provider that wrote no part of the candidate. A diff that deletes or loosens a frozen accepted test is flagged automatically, and needs an explicit reviewer finding that accepts it.
+SOLID, KISS, YAGNI, the soundness of abstractions, naming, and whether a test change weakens behaviour are all judged by independent review from a provider that wrote no part of the candidate. A diff that deletes or loosens a frozen accepted test is flagged automatically, and needs an explicit reviewer finding that accepts it. From Phase 1, `docs/craftsmanship-contract.md` defines the deterministic quality gates and the structured, evidence-based craftsmanship review.
 
 ## 8. Change control for assurance policy
 
