@@ -39,6 +39,8 @@ The Phase 0B launcher is deliberately small. Phase 1 builds the real routing, re
 
 ## Phase 1 onwards
 
+**Entry criteria.** Besides the Phase 0A and 0B exit tags, Phase 1 needs the craftsmanship entry criteria in `docs/craftsmanship-contract.md` §6: an approved quality policy in `theseus-assurance`, non-vacuous tests for each day-one quality gate, a recorded baseline and a trial independent craftsmanship review. Its gates arrive at the stages in §7 of that document, alongside the 0A gates already planned; 0A.R is unchanged.
+
 These follow the earlier plan: the deterministic domain core, provider abstraction, recovery and provenance, HoH-lite integration, self-hosting, then research evaluation. From Phase 1, the launcher drives every increment. Claude is one worker among several.
 
 ## What Z0 provides

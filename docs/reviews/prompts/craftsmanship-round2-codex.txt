@@ -1,0 +1,7 @@
+You are Codex, the independent reviewer of the draft Phase 1 code craftsmanship contract. Claude repaired it after your round-1 review. This is round 2, the last repair round. Read OPERATING.md for format; Z0's overrides take precedence: STATIC REVIEW ONLY (read-only commands, no execution), edit nothing except the review file below, do not commit.
+
+Under review: git diff 5ee8c93..HEAD (docs/craftsmanship-contract.md rewritten; docs/architecture-contract.md protected-path list). Context as in round 1: docs/architecture-contract.md, docs/execution-invariants.md, docs/roadmap.md, OPERATING.md, and your review docs/reviews/craftsmanship-round1-codex.md. Z0's requirements are restated in docs/reviews/prompts/craftsmanship-round1-codex.txt.
+
+Required: for each round-1 finding (B1-B5, SF1-SF3, N1) state RESOLVED, PARTLY RESOLVED or NOT RESOLVED with file:line evidence; then look for new defects: unmeasurable or gameable thresholds, conflicts with the architecture contract, over-engineering for a solo-owner project, 008 scope creep, or a toolchain larger or earlier than needed.
+
+Write docs/reviews/craftsmanship-round2-codex.md: summary, status table, remaining or new findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO means the draft may go to Z0 for approval; it approves no implementation.

@@ -69,7 +69,7 @@ Rules:
 
 The `Makefile`, tests and scripts in `Theseus` keep working for contributors, but they have no authority. Once the extraction is done, `tools/publish.sh` and the coordinator in `Theseus` are advisory, and they are marked as such.
 
-**Protected paths in `Theseus`:** `docs/architecture-contract.md`, `docs/execution-invariants.md`, `docs/exceptions/**`, and any path the approved policy lists. An ordinary candidate that touches one is refused. The same change is admissible only as an assurance-policy change (section 8).
+**Protected paths in `Theseus`:** `docs/architecture-contract.md`, `docs/execution-invariants.md`, `docs/craftsmanship-contract.md`, `docs/exceptions/**`, and any path the approved policy lists. An ordinary candidate that touches one is refused. The same change is admissible only as an assurance-policy change (section 8).
 
 ## 4. Source layout and dependency direction
 
@@ -140,7 +140,7 @@ Control-removal tests, which deliberately disable a control, are never part of a
 
 ## 7. What remains semantic
 
-SOLID, KISS, YAGNI, the soundness of abstractions, naming, and whether a test change weakens behaviour are all judged by independent review from a provider that wrote no part of the candidate. A diff that deletes or loosens a frozen accepted test is flagged automatically, and needs an explicit reviewer finding that accepts it.
+SOLID, KISS, YAGNI, the soundness of abstractions, naming, and whether a test change weakens behaviour are all judged by independent review from a provider that wrote no part of the candidate. A diff that deletes or loosens a frozen accepted test is flagged automatically, and needs an explicit reviewer finding that accepts it. From Phase 1, `docs/craftsmanship-contract.md` defines the deterministic quality gates and the structured, evidence-based craftsmanship review.
 
 ## 8. Change control for assurance policy
 
