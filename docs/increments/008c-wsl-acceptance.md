@@ -11,7 +11,7 @@ Authority: ADR 0006. Specification: `008-isolation-boundary.md` §1–§9, uncha
 
 **Goal.** Make W1–W5 evidence attributable and strict, and make the owner-operated installation and test runbook executable as written.
 
-**Scope.** Exactly obligations C-xx in `008-decomposition.md` §6, plus new IDs found while doing them. Nothing else: no new architecture, no deferred gates, no scheduling.
+**Scope.** Exactly obligations C-xx in `008-decomposition.md` §6, plus new IDs found while doing them, under the verification obligations V-01 to V-07 in §8 that gate them (ADR 0008). Nothing else: no new architecture, no deferred gates, no scheduling.
 
 **Method.** Cycles of at most three obligations, as `008-decomposition.md` §5 describes: tests reviewed before red, the smallest fix, a fix review, green. Each obligation's method (RG, DF, SN, WS, RC, ST) and environment are in §2–§3. Component C's WS steps run on the workstation. Every weakened control runs only in replicas inside the sealed VM.
 
