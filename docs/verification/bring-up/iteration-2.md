@@ -67,3 +67,22 @@ Recommendations for Z0; Z0 decides. Nothing is removed automatically.
 | I1-F1 VSOCK | Not decidable from passive observation. Decided by the reviewed probe (`vsock-verification-proposal.md`, separately approved), or by Z0 choosing the ban instead | — |
 
 If any of F1–F3 needs removal, iteration 3 makes all those removals in **one** reseal (a new D1), and then runs two fresh restores. That keeps the number of reseals to one.
+
+## F. Keyboard-friendly equivalents (appended 2026-12-27)
+
+Iteration 1 found that pipes, quotes and some punctuation were hard to type (iteration-1 §4a, Deviations). Any J command may be replaced by its equivalent below. Record which form was used; that is not a deviation from this plan. Metadata-only rules still apply: never display a file under `.ssh`.
+
+| # | Equivalent without pipes |
+|---|---|
+| J1 | `dpkg -l openssh-server cloud-init snapd unattended-upgrades linux-cloud-tools-common` (record the `ii` lines; "no packages found" is also a result) |
+| J2 | `systemctl is-enabled ssh.service ssh.socket cloud-init.service snapd.service snapd.socket unattended-upgrades.service systemd-resolved.service` then the same with `is-active`. The answers appear in the order of the arguments |
+| J3 | `ls -la /root/.ssh /home/vmadmin/.ssh` |
+| J4 | `ss -tlnup` then `ss -ulnup` |
+| J5 | `readlink -f /etc/resolv.conf` then `resolvectl dns` |
+| J6 | `ip -o link` then `ip route` then `ip -6 route` |
+| J7 | `ping -c 1 -W 1 1.1.1.1` (expected: `connect: Network is unreachable`) |
+| J8 | `getent hosts example.com` then `echo $?` |
+| J9 | `grep hv_ /proc/modules` then `grep vsock /proc/modules` then `grep -c vsock /lib/modules/5.15.0-217-generic/modules.builtin` then `grep -c hv_ /lib/modules/5.15.0-217-generic/modules.builtin` |
+| J10 | `ls /sys/bus/vmbus/devices` then `cat /sys/bus/vmbus/devices/*/class_id` |
+| J11 | `ls -l /dev/vsock` |
+| J12 | The same methods as G13/G14 in iteration 1 |
