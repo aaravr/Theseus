@@ -58,3 +58,11 @@ Each finding is measured against the **approved** properties: the sealed-baselin
 | I1-F3 | `.ssh` directories exist for root and `vmadmin` | §4: "No `~/.ssh` … exist for any user" | **Yes, literally:** the directories exist. Whether they hold credentials is unknown | Metadata only (names, owners, modes, sizes) in iteration 2. Never read contents |
 | I1-F4 | Loopback DNS stub on `127.0.0.53:53` (TCP and UDP) | §4: only `lo`, empty route table | **Not shown**, provided the listener is `systemd-resolved` and nothing can leave the box | Establish the listener's identity and the absence of egress in iteration 2. Z0 may then accept it, with a reason |
 | I1-P1 | Console assistance by Codot | Iteration 1's "observed by Z0" rule | Deviation, accepted by Z0 (§2.1) | None |
+
+## 6. Z0 decision on I1-F1 (2026-12-27, append-only)
+
+Z0 chose option (a) from the escalation (mailbox event 22):
+- **I1-F1 stays an explicitly OPEN Hyper-V socket (VSOCK) isolation risk.**
+- No third review round is authorised. The blocked probe (`vsock-verification-proposal.md`) is **not** to be executed.
+- Iteration 2's J9–J11 are recorded only to inform a later remedy-or-accept decision. They do not settle the risk.
+- No formal containment clearance and no V obligation closure is authorised.
