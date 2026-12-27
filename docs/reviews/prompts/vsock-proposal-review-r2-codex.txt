@@ -1,0 +1,14 @@
+You are Codex, the independent reviewer (ADR 0002). This is round 2, the last permitted round, for docs/verification/bring-up/vsock-verification-proposal.md (revision 2). Your round-1 review is docs/reviews/vsock-proposal-codex.md (CHANGES).
+
+STATIC REVIEW ONLY: read-only sandbox, read-only commands only (cat, sed, grep, git show/diff/log). Execute nothing: no Python, PowerShell, Hyper-V, network, tests or builds. Edit nothing, commit nothing, change no status. Your final message is the review itself; it is committed verbatim as docs/reviews/vsock-proposal-round2-codex.md.
+
+Under review: git diff e1d055c..HEAD -- docs/verification/bring-up/vsock-verification-proposal.md. Context: iteration-1-observations.md, iteration-1.md, ADR 0009, docs/increments/008-decomposition.md section 4.
+
+Z0's requirements are unchanged: creating a socket is not proof of connectivity; positive and negative controls in an appropriate disposable environment; the sealed parent unchanged; execution needs separate approval; no scope expansion.
+
+Required:
+1. For each round-1 finding (B1-B5, S1-S4, N1-N2), state RESOLVED, PARTLY RESOLVED or NOT RESOLVED, with file:line evidence.
+2. New defects introduced by revision 2 only, especially in the listener and probe code as they would run (Windows Python >= 3.12 AF_HYPERV; Ubuntu 22.04 Python 3.10 AF_VSOCK), the PowerShell registry and VM commands, and the clean-up.
+3. Scope: focus on the existing findings; no new architecture.
+
+Output: summary, a status table for item 1, then findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO approves the document only; execution stays Z0's separate decision.
