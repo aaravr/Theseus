@@ -27,3 +27,10 @@ Everything referenced here is committed and pushed. It is in draft PRs #8 (`feat
 3. **Z0** decides each finding: mask, ban, or accept with a reason. **Claude** writes `iteration-2.md`, as small as possible.
 4. Repeat until the exit criteria in `iteration-1.md` are met, or the bound is reached. Then: a bounded rehearsal with a reviewed probe, minimal automation, an independent review of the demonstrated procedure, then 008a to `todo`, then the first red/green cycle (for example A-04).
 5. **F1:** when Z0 sends the outputs, append them to the F1 record. F1 closes when the unit is disabled and post-reboot absence is recorded.
+
+## Update 2026-12-27 (append-only; the sections above stay as written)
+
+- **Reconciled.** The repository matches this handoff: the branch is at `5ebc0e5`, the same as origin; the tree is clean; PRs #8, #9 and #10 are draft and unmerged; 008a–c are blocked; all 23 evidence hashes are OK.
+- **F1 is CLOSED.** The unit is disabled, and it was absent 11 minutes after a further reboot. See the Closure section in `docs/verification/f1-openclaw-2026-12-26.md`. Action 5 is done. Root lingering stays (Z0).
+- **W4 note.** Root's user manager enables `podman.service` and `podman.socket`. They are recorded as an addendum in `docs/reviews/008-prerequisites-claude.md`. No isolation failure is shown, and no remediation increment is opened. The socket's `ListenStream` inventory is INCOMPLETE until it is read as root (C-10).
+- **Next.** Action 1: Z0 runs `iteration-1.md` step by step, guided by Claude. No new coding or review cycle is authorised. Every containment rule and repair limit is unchanged.
