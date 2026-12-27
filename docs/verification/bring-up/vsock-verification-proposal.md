@@ -1,6 +1,8 @@
 # Proposal: can a guest reach the host over Hyper-V sockets? (revision 2)
 
-Status: **proposed**, revision 2.
+Status: **blocked at the review limit** (round 2: CHANGES, 3 blocking: B6 the stop rule, B7 registry ownership, B8 ownership of what clean-up removes; `docs/reviews/vsock-proposal-round2-codex.md`). Not revised further. Escalated to Z0. The text below is kept unchanged as the record.
+
+Earlier status: **proposed**, revision 2.
 - It answers Codex's round-1 review (`docs/reviews/vsock-proposal-codex.md`, CHANGES). This is round 2 of 2.
 - Execution needs an independent GO **and** Z0's separate approval. Neither the review nor this document authorises execution, a reseal, a driver change or closing I1-F1.
 - Bounds (ADR 0009) still apply: it earns no credit; it runs within the bring-up's limit of 5 iterations or 7 days from 2026-12-26; no repository code, candidate, runner, hidden tests or credentials enter any VM.

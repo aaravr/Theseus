@@ -34,3 +34,10 @@ Everything referenced here is committed and pushed. It is in draft PRs #8 (`feat
 - **F1 is CLOSED.** The unit is disabled, and it was absent 11 minutes after a further reboot. See the Closure section in `docs/verification/f1-openclaw-2026-12-26.md`. Action 5 is done. Root lingering stays (Z0).
 - **W4 note.** Root's user manager enables `podman.service` and `podman.socket`. They are recorded as an addendum in `docs/reviews/008-prerequisites-claude.md`. No isolation failure is shown, and no remediation increment is opened. The socket's `ListenStream` inventory is INCOMPLETE until it is read as root (C-10).
 - **Next.** Action 1: Z0 runs `iteration-1.md` step by step, guided by Claude. No new coding or review cycle is authorised. Every containment rule and repair limit is unchanged.
+
+## Update 2026-12-27 afternoon (append-only)
+
+- **Iteration 1** was reported done by Z0. The relayed summary (mailbox event 16) is recorded in `iteration-1-observations.md`, together with D1, its provenance, and the console-assistance deviation Z0 accepted. **Z0's verbatim report is still needed** (§4 of that file).
+- **Iteration 2** (`iteration-2.md`): one disposable child of the unchanged parent, observation only, with each finding's decision rule agreed in advance. Waiting on Z0 to run it.
+- **VSOCK proposal:** Codex round 1 CHANGES (5 blocking); revised; round 2 CHANGES (3 blocking, all about procedure mechanics: B6 the stop rule, B7 registry ownership, B8 ownership of what clean-up removes). **Blocked at the review limit; escalated to Z0.** Nothing has been executed. Key conclusion from both rounds: the probe can demonstrate exposure, but it can never establish isolation.
+- Containment rules and repair budgets are unchanged. No reseal, purge, removal or driver ban has been made.
