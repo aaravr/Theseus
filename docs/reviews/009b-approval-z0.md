@@ -33,7 +33,18 @@
 
 ## Code review GOs
 
-Pending. Recorded here separately when the code reviews conclude.
+Candidate: `5188be0` (tests `edb8c4f`, code `3214fca`, the single repair `5188be0`). Round 1: both CHANGES (shared B1, P12 literal oracle). Round 2, quoted verbatim:
+
+1. Correctness (`docs/reviews/009b-code-round2-codex-correctness.md`):
+   > All five round-1 correctness findings are resolved. This is a static correctness GO only.
+   >
+   > VERDICT: GO
+2. Craftsmanship (`docs/reviews/009b-code-round2-codex-craftsmanship.md`):
+   > Craftsmanship satisfies baseline §§1–5 at candidate `5188be0`. … No complexity exception is required.
+   >
+   > VERDICT: GO
+
+**009b is statically accepted** (correctness and craftsmanship, both required).
 
 ## Status
 

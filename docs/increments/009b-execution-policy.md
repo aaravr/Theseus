@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 coder: claude
 reviewer: codex
 round: 3
