@@ -113,3 +113,23 @@ Restore A: owner reported guarded host boot complete (host command preflight: Of
 **I3-F1, update:** the host guards now show 0 NICs, no enabled integration service and no snapshots, on the configuration that boots D2. The only step 1 check still unrecorded is **the copy's hash before the purge = D1**. That check can't be redone. Unless step 1's output turns up, it stays a disclosed gap.
 
 **Restore a matches step 2 in every reported check** (R). Whether to type `NEXT` is Z0's decision.
+
+## 8. Step 4, restore b (appended 2026-12-28)
+
+Relay: event 67, `iter3-codot-restore-b-20261228`, 2026-12-28T18:19:35.939063+00:00, context SHA-256 `0df22a60c97e99fbc97b32e97d744e3b229b119c47968421db076580ac099da2`. Host: Z0's report. Guest: Codot operated and read it.
+
+````text
+Restore B: owner output D2 after A=4414748EFA49E0B2464FBCB8848B1AB1E9A4FEC7E09B00F4B24D26A058E05E63 (matches D2), 'Restore B host checks PASS'. Codot ran approved B guest checks via non-elevated VMConnect 18:17–18:19 GMT. lo alone, no IPv4 route, IPv6 ::1 dev lo proto kernel metric256 pref medium; TCP LISTEN 127.0.0.53%lo:53 backlog4096 and UDP UNCONN same, systemd-resolve PID575 fd14/13 (PID differs from A as expected; same semantic result). findmnt same filesystem types as A event65, no host-share FS. Four SHA256 values match A/event61: inventory 901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f; passwd f292281f9fe50d01d0d55dcb3511f8c656ebe9b6afcf6b33686d7de274324ff9; group 03029f87f9a693d06c2255a6608e64b06916a7c67ccc77e56a9f3175bb36b479; sudoers 5ae1d5673f987e403c3d08a209798e737169f5f89286862963b6b28d09fb619c. cloud-init no packages found; snapd/unattended-upgrades un <none>. Both .ssh absent. tester uid/gid/groups=1001 only, sudo denied. grep vsock /proc/modules empty; /dev/vsock absent. No active socket probe. Graceful poweroff confirmed Status Off. Both restores' targeted guest checks match; await owner's final detach/discard child3-b and confirm D2 and D1 hashes with both parents read-only. Observed via Codot assistance, explicit deviation, no formal verification credit or V closure, I1-F1 OPEN. Please record/acknowledge.
+````
+
+| Check | Result |
+|---|---|
+| Restore a, after discard: `system-2.vhdx` = D2 | **Pass** (R). This closes the item that §7 left pending |
+| Restore b host guards | **Pass**, but only as Z0's summary ("Restore B host checks PASS"). The individual values weren't relayed |
+| Network, listeners, filesystems | **Pass** (R). The same as restore a. `systemd-resolve` is PID 575 (I: a per-boot PID; same result) |
+| Inventory and identity hashes | **Pass** (R). All four equal restore a and step 2 |
+| Purged packages, `.ssh`, `tester` | **Pass** (R). The same as restore a |
+| VSOCK, passive | No module loaded, no `/dev/vsock` (R). **I1-F1 stays OPEN** |
+| After discard: `system-2.vhdx` = D2, `system.vhdx` = D1, both read-only | **Not yet reported.** This is the last check of iteration 3 |
+
+**Restores a and b match each other and step 2 in every reported guest check** (R). Iteration 3's exit condition (`iteration-3.md`) is met once the final D2 and D1 hashes are reported.
