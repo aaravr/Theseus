@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: blocked
 coder:
 reviewer:
 round: 2
@@ -10,6 +10,8 @@ round: 2
 - It doesn't execute candidate code, run hidden tests, publish assurance status or claim containment clearance.
 - It satisfies no Phase 0A or 0B step, and no invariant becomes "verified" through it.
 - The Hyper-V bring-up stays closed, and its criterion 4 isn't reopened here.
+
+**Status (2026-12-28): blocked, unapproved, returned to Z0.** Round 2 review gave CHANGES (`docs/reviews/009-brief-round2-codex.md`); no further repair round is authorised.
 
 **Brief review:** one read-only Codex review (round 1: CHANGES, `docs/reviews/009-brief-round1-codex.md`). Z0 approved **exactly one** repair round on 2026-12-28; this is that revision. **No second repair round is authorised:** if the round 2 review gives CHANGES, the brief stays unapproved and goes back to Z0.
 
