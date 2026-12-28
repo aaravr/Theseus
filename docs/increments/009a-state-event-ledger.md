@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: blocked
 coder:
 reviewer:
 round: 2
@@ -24,6 +24,8 @@ The Hyper-V bring-up stays closed, and its criterion 4 isn't reopened.
 - replay state, rejection precedence, and integrity kept separate from semantics (S1);
 - the diff scope (S3);
 - assertions scoped per function (N1).
+
+**Status (2026-12-28): permanently blocked.** The single Codex re-review gave CHANGES (`docs/reviews/009a-brief-round2-codex.md`). Under Z0's decision, no further repair round is authorised, and the Gemini-codes/Codex-reviews assignment does not take effect.
 
 **Review history:**
 - **Round 1** (Codex, read-only): CHANGES, recorded in `docs/reviews/009a-brief-round1-codex.md`.
