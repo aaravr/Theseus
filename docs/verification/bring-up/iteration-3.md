@@ -100,3 +100,17 @@ Repeat step 4 with `child3-b.vhdx`. Then paste every output from steps 1–4.
 ## Exit for this iteration
 
 The iteration ends when D2 is sealed, both restores match each other and match step 2, and D1 is unchanged. That meets exit criteria 1–2 of ADR 0009 for D2. Criterion 3 is met by Z0's decisions, with I1-F1 explicitly open. Then comes criterion 4, a bounded rehearsal, which is Z0's decision. No clearance and no V closure.
+
+## Delegation (Z0, 2026-12-28; append-only)
+
+Z0 delegated the manual operation of iteration 3 to Codot. Claude sent the sequence through the mailbox: events 42 (rules) and 43–46 (steps 1–4). Event 47 answers Codot's request in event 41.
+
+**Owner-only, unchanged:**
+- elevation (UAC);
+- the `vmadmin` password;
+- stop-rule failures and unexpected output;
+- any deviation from the commands.
+
+**Limit (reported in iteration 2):** non-elevated computer control cannot type into elevated windows. In elevated host PowerShell and VMConnect, Z0 runs the commands and Codot reads and captures them. Codot's control is never run elevated.
+
+**Recorded as a procedural deviation:** Codot's operation and observation, in place of Z0's console observation. No verification credit; the bring-up earns none anyway.
