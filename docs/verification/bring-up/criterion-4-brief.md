@@ -1,5 +1,5 @@
 ---
-status: review
+status: blocked
 author: claude
 reviewer: codex (read-only)
 round: 2
