@@ -66,3 +66,21 @@ The coupling points between scripts are the files in `runs/`: E1 writes `status.
 2. **No promotion.** Nothing in the new core imports `theseus.coordinator` or `tools/`. The 009 line's static import probes (for example, 009a-successor L10) already enforce this for the ledger.
 3. **Coexistence.** E1–E8 keep running as they are until the new core replaces them through a separately approved increment. Their containment restrictions are unchanged.
 4. **Assessment.** An independent architectural assessment of the legacy code is still pending. This document records structure and dependencies only. It makes no correctness or security claim about the legacy code.
+
+## 5. Operational status (read-only inspection, 2026-12-28)
+
+| Check | Result |
+|---|---|
+| The user crontab (`crontab -l`) | Present but **empty**: no coordinator, publish or watchdog entries |
+| `/etc/cron*` | No Theseus entries; only the system `e2scrub_all` |
+| systemd user timers | None matching `theseus`, `coordinator` or `launcher` |
+| Running processes | No `theseus.coordinator`, `tools/publish.sh` or `tools/watchdog.sh` process |
+| `runs/` in the main checkout | No `status.json` heartbeat. The last `publish.log` entry is `2026-12-23T18:30:03Z` ("waiting for a single known reviewer"), and there is none since. `providers.json` holds a stale Gemini hold that expired on 2026-12-24 |
+
+**The legacy coordinator is dormant.** It has no unattended execution, no cron dispatch and no publication.
+
+## 6. Z0's decision on the legacy coordinator (2026-12-28)
+
+The legacy coordinator is preserved as **historical bootstrap infrastructure**.
+- **Do not resume** its unattended execution, cron dispatch or publication mechanisms (E1–E3). The cron block in `README.md` is a historical record, not an instruction to follow.
+- **The existing containment restrictions take precedence over legacy instructions.** That includes `README.md` and the parts of `OPERATING.md` that the legacy coordinator implements: the "Run `make check`" steps, `tools/publish.sh` pushing, and "Commands to run another agent headless".

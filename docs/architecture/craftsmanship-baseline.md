@@ -1,121 +1,143 @@
 # Minimal craftsmanship baseline for the Theseus core
 
-**Authority:** Z0's decision of 2026-12-28.
-- The objective is software that is correct, comprehensible, elegant, extensible, and maintainable by experienced human engineers, not simply working code.
-- This baseline applies to **every new implementation** in the Theseus core: the 009 line (009a-successor, 009b, 009c) and its successors.
-- It introduces no framework and requires no rewrite of the repository.
-- The numeric limits in §5 are **proposed values for Z0 to confirm**.
+**Authority:** Z0's decision of 2026-12-28, approved with refinements the same day.
 
-The legacy coordinator is out of scope except as a negative example (see `legacy-bootstrap-inventory.md`).
+**Objective:** software that is correct, comprehensible, elegant, extensible, and maintainable by experienced human engineers, not simply working code.
+
+**Craftsmanship is a continuous engineering discipline, not a project within the project.** Every increment should:
+- move Theseus closer to working software;
+- strengthen the architectural foundation.
+
+**Scope.** This baseline applies to every new implementation in the Theseus core, which means the 009 line and its successors.
+- It introduces no framework.
+- It requires no rewrite.
+- The legacy coordinator is out of scope except as a negative example (see `legacy-bootstrap-inventory.md`).
 
 ## 1. Hexagonal boundaries
 
-The core is arranged in four rings. Dependencies point **inward only**.
+The core is arranged in four rings. Dependencies point **inward only**. There are **zero unauthorised layer dependencies**.
 
 | Ring | Contains | May import | Must not contain |
 |---|---|---|---|
-| **Domain** | Pure state, rules and decisions: the ledger (009a), retry and pause policy (009b), routing eligibility (009c) | The standard library's pure modules only (each brief's allowlist), and inner domain modules | I/O, `subprocess`, network, filesystem, environment, wall clock, randomness, logging side effects, provider names in logic |
-| **Ports** | `typing.Protocol` interfaces the application needs, for example `Clock`, `LedgerStore`, `ProviderRunner`, `GateRunner`, `Notifier` | Domain types | Implementations |
-| **Application** | Use cases that sequence domain decisions and port calls (for example "advance one increment by one step") | Domain and ports | Concrete adapters, provider-specific branches, policy rules (these belong to the domain) |
-| **Adapters** | Concrete port implementations: git, SQLite or files, provider CLIs, gate execution, notification | Ports, domain types and third-party libraries | Domain policy, or decisions about what happens next |
+| **Domain** | Pure state, rules and decisions: the ledger (009a), execution policy (009b), routing eligibility (009c) | The standard library's pure modules only (each brief's allowlist), and inner domain modules a brief names | I/O, `subprocess`, network, filesystem, environment, wall clock, randomness, logging side effects, provider names in logic |
+| **Ports** | `typing.Protocol` interfaces that the application actually needs | Domain types | Implementations |
+| **Application** | Use cases that sequence domain decisions and port calls | Domain and ports | Concrete adapters, provider-specific branches, policy rules |
+| **Adapters** | Concrete port implementations: git, storage, provider CLIs, gates, notification | Ports, domain types and third-party libraries | Domain policy |
 
 **The entry point** is a thin composition root (§7). It is the only place that knows every concrete adapter.
 
 ## 2. Explicit dependencies
 
-- Every collaborator is passed in as a constructor or function parameter, typed by its port. Nothing is found through module globals, singletons, environment lookups, or imports of concrete adapters from inside the domain or application.
-- Time, identity and randomness are inputs. Example: `now` is a parameter, as in the 009a-successor ledger and the 009 briefs.
-- There is no mutable module-level state. Constants are immutable.
-- Configuration is a typed, frozen value object, validated once at the edge and passed inward.
+- Collaborators are passed in as parameters, typed by their port. Nothing is found through module globals, singletons or environment lookups.
+- Time, identity and randomness are inputs.
+- There is no mutable module-level state.
+- Configuration is a typed, frozen value object, validated once at the edge.
 
 ## 3. Typed domain state
 
-- Domain records are frozen dataclasses. Closed vocabularies are `enum.Enum` members. Collections are tuples, so state is immutable once returned.
-- No dict-shaped records, and no stringly-typed status or result codes, cross a module boundary. The legacy front-matter dicts and `"ok"`/`"quota"` strings are the counter-example.
-- Every public function, method and dataclass field is fully annotated.
-- Illegal states are unrepresentable where that is cheap. Otherwise they are rejected by one named validation function with a typed result.
-- Expected outcomes are typed return values, for example `Accepted | Rejected(reason)`. Exceptions are reserved for broken invariants and programming errors. Bare `except:`, and broad `except Exception` outside an adapter boundary, are not allowed.
+- **Strict typing in the domain and application layers.** Every public function, method and field is fully annotated. There is no `Any`, and no untyped `dict` record, crossing a module boundary.
+- **State representation:**
+  - records are frozen dataclasses;
+  - closed vocabularies are enums;
+  - collections are tuples.
+- Illegal states are unrepresentable where that is cheap. Otherwise one named validation function rejects them, with a typed result.
+- Expected outcomes are typed return values. Exceptions are reserved for broken invariants and programming errors. There is no broad `except` outside an adapter boundary.
 
-## 4. Small, cohesive units
+## 4. Balance: SOLID, DRY, KISS and YAGNI together
 
-- One module has one reason to change. One function does one thing at one level of abstraction.
-- Names are domain terms. Nothing is named `util`, `helper`, `manager` or `misc`.
-- Public APIs have docstrings that state contracts and limits. Comments explain *why*, not *what*. There is no dead or commented-out code.
+These principles are applied **together**. None of them is maximised at another's expense.
 
-## 5. Complexity limits (proposed; Z0 to confirm)
+- **Don't fragment artificially.** Don't split cohesive logic to satisfy a metric. When a metric and cohesion disagree, cohesion wins, and the reviewer records the exception (§5).
+- **No unnecessary interfaces.** A port exists only where a real boundary exists, which means I/O or a second implementation the brief needs. There are no interfaces with a single trivial implementation inside the domain.
+- **No excessive indirection.** Don't add layers, factories, registries or wrappers that carry no decision.
+- **No speculative abstractions.** Build only what the current brief needs. Generalise when the second real case arrives.
+- **Remove repetition** that encodes the same rule twice. Repetition that is incidental, especially in test fixtures where literal clarity matters, can stay.
+- **Name things after the domain, and keep each unit to one reason to change.** Comments explain *why*. Public APIs document contracts and limits.
 
-| Measure | Guide | Hard limit, beyond which a reviewer marks it BLOCKING unless the brief grants a named exception |
+## 5. Complexity limits
+
+| Measure | Target | Maximum |
 |---|---|---|
-| Function body, in logical lines | ≤ 25 | 40 |
-| Cyclomatic complexity per function | ≤ 7 | 10 |
-| Nesting depth | ≤ 3 | 4 |
-| Parameters per function (excluding `self`) | ≤ 4 | 6 (beyond that, introduce a value object) |
-| Module length (production) | ≤ 300 lines | 400 lines (beyond that, split by responsibility) |
-| Public names per module | Cohesive set | A reviewer justifies anything above about 25 |
+| Function body, in logical lines | 15–25 | 40 |
+| Cyclomatic complexity | 5 | 8 |
+| Cognitive complexity | 7 | 10 |
+| Nesting depth | 2 | 3 |
+| Function parameters | 3–4 | 5 |
+| Module length (production) | 300 lines | 400 lines **triggers a cohesion assessment**. It is not automatic rejection |
 
-**How the limits are checked:**
-- **Until 0A.R permits agent execution,** the limits are checked **statically, by reading**. A reviewer counts and cites `file:line`.
-- **Later automation:** once execution is authorised, the same limits can be enforced with checks already available in the existing `ruff` dependency: `C901` max-complexity, `PLR0913` arguments, `PLR0915` statements and `PLR1702` nesting. That would need a separately approved change to `pyproject.toml`. Nothing is changed now.
+**Metric definitions.** They apply to production code in the domain and application layers. Tests are assessed for readability, not against these limits.
 
-## 6. Review triad for every new implementation
+- **Logical lines:** the non-blank, non-comment lines of a function body, excluding its docstring. A statement that is wrapped over several physical lines counts once.
+- **Cyclomatic complexity** (McCabe): 1 for the function, plus 1 for each of these:
+  - `if`, `elif`, `for`, `while`;
+  - each `except` clause;
+  - each `case` of a `match`;
+  - each boolean operator `and` or `or`;
+  - each comprehension's `for` and `if`;
+  - each conditional expression.
+- **Cognitive complexity** (Campbell's definition): +1 for each break in linear flow, plus a nesting increment, counted as follows:
+  - each `if`, `elif`, `else`, `for`, `while`, `except`, `match`, conditional expression or recursion call adds +1;
+  - each of those nested inside another adds a further +1 for each enclosing level;
+  - each run of the same boolean operator adds +1, and each change of operator adds +1;
+  - `try` and `finally` add nothing.
+- **Nesting depth:** the deepest level of `if`, `for`, `while`, `with`, `try` or `match` blocks inside a function body. The function body itself is level 0.
+- **Function parameters:** declared parameters, excluding `self` and `cls`. Keyword-only parameters count. `*args` and `**kwargs` count as one each and need justification.
+- **Module length:** physical lines of the file.
 
-Each implementation round is assessed by **fresh-context Goldfish** sessions under the Elephant–Goldfish model:
-- each Goldfish is stateless and read-only;
-- each is given only the approved brief, the approval record, the candidate diff and this baseline;
-- each executes nothing.
+**Measurement.**
+- Until agent execution is authorised (0A.R), reviewers measure **by reading** and cite `file:line` for every value at or above its target.
+- After 0A.R, the limits may be automated with the existing `ruff` (C901, PLR0913, PLR0915, PLR1702). There is no cognitive-complexity rule in ruff today. Automating it would need a separately approved change, and nothing is changed now.
 
-| Assessment | Goldfish | Question |
+**Exceptions.** A unit may exceed a maximum only under a named exception. The exception states the unit, the metric, its value and the reason. It is **approved independently**: by Z0, or by a reviewer from a provider other than the author, recorded in the review. An exception is never self-approved by the author.
+
+## 6. Risk-proportional review
+
+Reviews are proportionate to risk, but these always hold:
+- **Cross-provider independence:** no provider reviews its own work.
+- **Fresh contexts:** each review session is stateless and read-only, given only the brief, the approval record, the diff and this baseline.
+- **Bounded budgets:** rounds and repairs only within what Z0 approved.
+- **Deterministic admission requirements:** a static GO is never admission. Admission still needs the approved assurance path.
+
+| Risk class | Typical changes | Required reviews |
 |---|---|---|
-| Comprehension | 1 | Can a fresh reader explain what the code does, and does it match the brief? |
-| **Correctness** | 2 (antagonistic) | Does the code implement every rule? Are the tests non-vacuous? |
-| **Security** | 1 | Are input validation, parsing and canonicalisation sound? Is there any path to execution, network, filesystem or secrets? Could the import or dependency boundary be bypassed? Is there any route to a privilege or containment violation? |
-| **Craftsmanship** | 1 | Does the code meet this baseline? Specifically: ring placement and dependency direction, explicit dependencies, typed state, cohesion, naming, the §5 limits with `file:line` counts, and readability for an experienced engineer |
-| Readiness | 1 | Strict go or no-go on the brief's statically checkable "Done when" items |
+| **Standard** | Pure domain or application logic with no I/O, no parsing of untrusted input and no authority over execution or publication (for example 009b and 009c) | **Correctness** (one fresh session, which also covers readiness against "Done when") and **craftsmanship** (one fresh session) |
+| **Elevated** | Parses or canonicalises untrusted bytes, holds integrity or hash logic, or defines an import or dependency boundary (for example the 009a ledger) | Standard, plus **security** |
+| **High** | Adapters that execute processes, touch the filesystem, network, credentials, git publication, or containment and sandbox boundaries | Elevated, plus a **second antagonistic correctness** session, preferably from another provider |
+
+- The brief states its risk class and the reason. The brief reviewer may raise the class, but not lower it.
+- Comprehension checks are optional and used when a brief is new or unusual.
 
 **Combination rule:**
-- **GO** needs all of these:
-  - the comprehension matches;
-  - no Goldfish raises a BLOCKING finding;
-  - correctness, security and craftsmanship each return GO.
-- The Elephant (the operator session) records every report verbatim. It drops, downgrades or overrides nothing.
-- Review rounds, and any repair between them, happen only within the limits Z0 has approved for that increment.
+- GO needs every required review to return GO with no blocking finding.
+- The operator session records reports verbatim. It drops, downgrades or overrides nothing.
 
-**Acceptance is kept separate from verification.** Every review record states two things:
-- **static review acceptance**, which is the triad's outcome on reading;
-- **executable verification**, which stays "none" until Z0 runs the tests personally, or until 0A.R permits agent execution.
-
-A static GO is never reported as a test pass, an assurance credit, containment clearance or the closing of a V obligation.
+**Acceptance is not verification.** Every record states static review acceptance and executable verification separately. A static GO is never reported as a test pass, an assurance credit, containment clearance or the closing of a V obligation.
 
 ## 7. The eventual entry point
 
-The production entry point, which will replace legacy E1 through a separately approved increment, is a **thin composition and delegation layer**:
+The production entry point is a **thin composition and delegation layer**. It replaces legacy E1 only through a separately approved increment.
 
 ```
 main(argv) -> exit_code:
-    config  = parse_and_validate(argv, environment)      # edge validation only
+    config   = parse_and_validate(argv, environment)     # edge validation only
     adapters = build_adapters(config)                    # the only place naming concrete adapters
-    use_case = AdvanceIncrement(ledger_store=..., clock=..., runner=..., gates=..., notifier=...)
+    use_case = AdvanceIncrement(...ports from adapters...)
     outcome  = use_case.run(config.request)              # all policy lives behind this call
-    return exit_code_for(outcome)                        # a total mapping, no decisions
+    return exit_code_for(outcome)                        # total mapping, no decisions
 ```
 
-- It contains **no domain policy** and **no provider-specific logic**.
-  - Providers are chosen by the 009c domain routing, over a roster that is configuration data.
-  - Provider adapters are registered by name in the composition root and selected through the `ProviderRunner` port.
-- It holds no state, retries nothing and catches nothing except at the outermost boundary, where an unexpected failure is mapped to an exit code.
+- It contains no domain policy and no provider-specific logic.
+- Providers are chosen by the 009c routing, over a roster held as configuration data.
+- Provider adapters are registered by name in the composition root.
 
 ## 8. How the 009 line fits
 
-| Increment | Ring | Depends on | Independently testable by |
+| Increment | Ring | Depends on | Risk class |
 |---|---|---|---|
-| 009a-successor: ledger | Domain | Standard library only | Value-level tests: no fakes, I/O or clock |
-| 009b: retry and pause policy | Domain | 009a's `Facts` and events (read-only types), plus its own frozen config | Value-level tests over literal `Facts` |
-| 009c: provider routing | Domain | Its own types (roster, cooldowns, quarantine), plus 009a's `coders` facts at most | Value-level tests, with `now` passed in |
-| Later: application use case | Application | 009a–c, plus ports | Fake port implementations |
-| Later: adapters and entry point | Adapters and composition | Ports, plus concrete libraries | Adapter contract tests, once execution is authorised |
+| 009a-successor: ledger | Domain | Standard library only | Elevated (it parses untrusted bytes and holds the hash chain) |
+| 009b: execution policy | Domain | 009a's public types, read-only | Standard |
+| 009c: provider routing | Domain | Its own types, plus at most 009a's `coders` facts | Standard |
+| Later: application use case | Application | 009a–c, plus ports | Standard |
+| Later: adapters and entry point | Adapters and composition | Ports, plus libraries | High |
 
-**Rules for the 009 line:**
-- No 009 domain component imports another ring.
-- 009b and 009c never import each other.
-- 009b and 009c briefs must cite this baseline, include a §5 limits table and require the §6 triad.
-- 009a-successor was approved before this baseline existed. It has not yet had the security and craftsmanship assessments. Its 426-line module is above the proposed 400-line hard limit. That assessment is pending Z0's approval of a review cycle, and nothing here reopens or changes 009a-successor.
+009b and 009c never import each other.
