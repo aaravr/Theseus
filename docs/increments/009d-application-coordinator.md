@@ -133,6 +133,7 @@ That is five parameters, at the §5 maximum. Each is an independent, explicit de
 | RT-1 | Routing | Two check-order pairs have no regression test | Not waived. C3 doesn't stand in for those tests. |
 | RT-2 | Routing | Public contract docstrings are missing | Not waived |
 | RT-3 | Routing | `RoutingConfig` is trusted as validated | Validation boundary documented above. The residual stays open. |
+| PO-1 | Policy | `evaluate`/`decide` don't check `controls` is an exact tuple (FP-001; 009d security round 1, B1) | Guarded at 009d's boundary (`next_step` raises `TypeError`). The component gap stays open until a separately approved policy repair. |
 
 These stay open until a separately approved repair closes each one, with its own regression verification.
 

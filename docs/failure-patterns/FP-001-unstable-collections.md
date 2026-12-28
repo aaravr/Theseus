@@ -26,6 +26,12 @@ first_seen: 2026-12-28
 
 **Residual.** 009c's `config` is trusted as validated (RT-3, security N1). A `RoutingConfig` subclass, or one mutated with `object.__setattr__`, is outside A1's scope, so the composition root must build it only through the normal constructor.
 
+**Third occurrence (009d security round 1, B1).** 009b's `policy.evaluate`/`decide` enumerates `controls` without an exact-tuple check (`policy.py:168-183`). A generator holding `PauseRequested()` pauses one call, then a second call sees it exhausted and proposes a launch. That is a Z0-pause bypass. It is recorded as policy obligation **PO-1**, and the accepted policy is not changed. 009d guards it at the use-case boundary (`next_step` raises `TypeError` unless `type(controls) is tuple`), with regression test `test_c5_unstable_controls_cannot_hide_a_pause` (generator, iterator, list and hostile subclass, each shown unread).
+
+| Where | What could fail open | Finding | Remedy | Regression tests |
+|---|---|---|---|---|
+| Policy `evaluate`/`decide` (009b), reached through 009d `next_step` | The Z0 pause: unstable `controls` hide `PauseRequested` | 009d code round 1, security B1 | 009d boundary check. Open policy obligation PO-1: the component itself still accepts non-tuples | `test_c5_unstable_controls_cannot_hide_a_pause` |
+
 **Related constraint.** The ledger's open strict-typing obligation (009a-R craftsmanship S1) must not be "fixed" with `isinstance`, because that would reopen this pattern.
 
 **How to use this entry.** Brief authors and reviewers check every collection-typed parameter of a domain function against this pattern. Add a row whenever it recurs.

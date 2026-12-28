@@ -95,8 +95,7 @@ def test_c2_reviewer_excludes_every_former_coder():
         assigned(1, 1, "coder", "alpha"), outcome(1, "alpha", "quota"),
         assigned(2, 1, "coder", "beta"), outcome(2, "beta", "ok"),
     )
-    history = (routing.CooldownStarted("alpha", T),)
-    assert step(log, history=history) == proposal(T, 3, 2, "reviewer", "gamma")
+    assert step(log) == proposal(T, 3, 2, "reviewer", "gamma")
 
 
 def test_c2_no_eligible_reviewer_waits_never_self_reviews():
@@ -229,6 +228,37 @@ def test_c5_wrong_config_type_raises(config):
         step(log_of(START), config=config)
 
 
+class _HostileControls(tuple):
+    """A tuple subclass that hides a pause and records any read."""
+
+    read = False
+
+    def __iter__(self):
+        type(self).read = True
+        return iter(())
+
+    def __len__(self):
+        type(self).read = True
+        return 0
+
+
+def test_c5_unstable_controls_cannot_hide_a_pause():
+    log = log_of(START)
+    paused = Hold(policy.Wait(policy.WaitReason.z0_pause))
+    assert step(log, controls=(policy.PauseRequested(),)) == paused
+    generator = (control for control in (policy.PauseRequested(),))
+    iterator = iter((policy.PauseRequested(),))
+    for controls in (generator, iterator, [policy.PauseRequested()]):
+        with pytest.raises(TypeError):
+            step(log, controls=controls)
+    assert next(generator) == policy.PauseRequested()
+    assert next(iterator) == policy.PauseRequested()
+    hostile = _HostileControls((policy.PauseRequested(),))
+    with pytest.raises(TypeError):
+        step(log, controls=hostile)
+    assert _HostileControls.read is False
+
+
 def test_c5_integrity_broken_log_raises():
     log = log_of(START, assigned(1, 1, "coder", "alpha"))
     broken = (log[0], replace(log[1], payload=log[1].payload + b" "))
@@ -329,5 +359,6 @@ def test_c8_same_inputs_same_result_and_no_mutation():
 
 
 def test_c8_contrasting_outcome_changes_result():
+    history = (routing.CooldownStarted("gamma", T),)
     retry = log_of(START, assigned(1, 1, "coder", "alpha"), outcome(1, "alpha", "timeout"))
-    assert step(retry) == proposal(T, 2, 1, "coder", "alpha")
+    assert step(retry, history=history) == proposal(T, 2, 1, "coder", "alpha")

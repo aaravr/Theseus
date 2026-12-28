@@ -81,12 +81,20 @@ def next_step(
 ) -> NextStep:
     """Fold the log, ask the policy, and route a launch.
 
-    Raises ``TypeError`` unless ``config`` is an exact
-    ``CoordinatorConfig``. Ledger errors (``TypeError`` for a non-tuple
-    log, ``IntegrityError``, ``LedgerRejection``) propagate unchanged, so
-    a corrupt log never becomes a decision. Every other outcome is a
-    typed ``Hold`` or ``Proposed``.
+    Raises ``TypeError``, before reading any element, unless ``controls``
+    is an exact tuple and ``config`` an exact ``CoordinatorConfig``. The
+    policy does not check its controls container (FP-001, obligation
+    PO-1), so this boundary does: an exhausted or hostile collection
+    could otherwise hide a Z0 pause. ``log`` and ``routing_history`` must
+    also be exact tuples; the ledger and the router enforce that
+    themselves (``routing_history`` only when a launch reaches routing).
+    Ledger errors (``TypeError``, ``IntegrityError``,
+    ``LedgerRejection``) propagate unchanged, so a corrupt log never
+    becomes a decision. Every other outcome is a typed ``Hold`` or
+    ``Proposed``.
     """
+    if type(controls) is not tuple:
+        raise TypeError("controls must be an exact tuple")
     if type(config) is not CoordinatorConfig:
         raise TypeError("config must be an exact CoordinatorConfig")
     facts = _ledger.fold(log)
