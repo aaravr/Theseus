@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: adopted (Z0, 2026-12-28); review: one read-only Codex review, no repair round
 author: claude
 ---
 

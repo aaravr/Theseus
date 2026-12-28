@@ -62,3 +62,14 @@ Do not run a third repair round and do not execute the blocked criterion‑4 bri
 - **Pushed:** a127e84..349c025. That is four commits, because a127e84 was already pushed earlier. Nothing is merged.
 - **Next:** a proposal for a minimal replacement rehearsal (`rehearsal-min-proposal.md`), written only after this record. It needs Z0's decision before any review or execution.
 - No new VM work, no VSOCK probe (I1-F1 OPEN), no clearance and no V closure.
+
+## Z0's decision on the minimal rehearsal proposal (2026-12-28; verbatim)
+
+```text
+Adopt the minimal rehearsal proposal. Request one narrowly scoped, read-only Codex review limited to the listed safety and acceptance conditions. No repair round is authorised. Keep criterion 4 unresolved until the review and a separate execution approval both pass. Push commits a95c327 and 10860a8 to the existing feature branch, without merging. Do not perform VM work, VSOCK probing, clearance or V-closure.
+```
+
+- `rehearsal-min-proposal.md` is **adopted** as the replacement for criterion 4.
+- **One** read-only Codex review, with no repair round. A CHANGES verdict leaves the proposal unrepaired and goes to Z0.
+- Criterion 4 stays **UNRESOLVED** until both the review and a separate execution approval pass.
+- Pushed: 349c025..10860a8, not merged.
