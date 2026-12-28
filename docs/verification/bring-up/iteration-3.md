@@ -114,3 +114,55 @@ Z0 delegated the manual operation of iteration 3 to Codot. Claude sent the seque
 **Limit (reported in iteration 2):** non-elevated computer control cannot type into elevated windows. In elevated host PowerShell and VMConnect, Z0 runs the commands and Codot reads and captures them. Codot's control is never run elevated.
 
 **Recorded as a procedural deviation:** Codot's operation and observation, in place of Z0's console observation. No verification credit; the bring-up earns none anyway.
+
+## Guarded run (prepared 2026-12-28; not executed)
+
+Z0 asked for one guarded host block, so that it is ready when Z0 is available. It is `iteration-3-host.ps1`:
+- the same commands and checks as steps 1, 3 and 4 above, in the same order;
+- an executable stop on every check;
+- bounded waits: 60 min for the purge boot, 45 min for each restore;
+- a log file on F:;
+- a state report on any failure.
+
+It never deletes anything or forces the VM off after a failure. It never writes `system.vhdx`. It asks Z0 for two words only:
+- `SEAL`, after the purge: Z0's decision that step 2 passed;
+- `RESTORE`, to run both restores now. Any other answer stops safely, with D2 sealed.
+
+**Not machine-checked:** the block has not been parsed or run by PowerShell in this session. WSL interop is disabled, and Z0 said not to execute it.
+
+**Run:** open one elevated PowerShell window, paste the whole file, and press Enter. Codot reads the console and the log.
+
+### Guest, purge boot (as root; the shortest form)
+
+```sh
+dpkg-query -W > /run/b                                   # package list before (RAM only, not sealed)
+apt-get -s purge cloud-init snapd unattended-upgrades    # SIMULATION only: apply stop rule S1 (step 2) before going on
+apt-get purge -y cloud-init snapd unattended-upgrades    # the approved purge; no autoremove
+rm -rf /etc/cloud /var/lib/cloud /root/.ssh /home/vmadmin/.ssh   # cloud-init leftovers and the two empty .ssh directories
+dpkg-query -W > /run/a; diff /run/b /run/a               # inventory check: only the three (and metapackages) removed
+dpkg -l git podman python3 python3-pytest uidmap slirp4netns crun   # the approved tools: all still "ii"
+sha256sum /run/a /etc/passwd /etc/group /etc/sudoers     # inventory and identity fingerprints, for the restores
+ls -d /root/.ssh /home/vmadmin/.ssh /etc/cloud /var/lib/cloud /var/lib/snapd /snap   # each: "No such file"
+poweroff                                                 # if S1 failed, go straight here and answer anything except SEAL
+```
+
+### Guest, each restore (a, then b)
+
+```sh
+ip -o link; ip route; ip -6 route                 # lo only; no route off the box
+ss -tulnp; findmnt -rn -o FSTYPE                  # only the accepted resolved stub; no host-share filesystems
+dpkg-query -W > /run/p; sha256sum /run/p /etc/passwd /etc/group /etc/sudoers   # must equal the purge boot's values
+dpkg -l cloud-init snapd unattended-upgrades; ls -d /root/.ssh /home/vmadmin/.ssh   # purged packages and .ssh: gone
+id tester; sudo -l -U tester                      # tester still unprivileged
+grep vsock /proc/modules; ls -l /dev/vsock        # passive VSOCK view only (I1-F1 open); never create a socket
+poweroff
+```
+
+### Recovery after a STOP (the block reports the state)
+
+| Where it stopped | What has changed | Recovery |
+|---|---|---|
+| Preflight | Nothing | Fix the reported item, then paste the block again |
+| Step 1, or the gate without `SEAL` | `system-2.vhdx` exists, unsealed. The original is untouched | Confirm the VM is Off and no disk is attached; delete `system-2.vhdx`; start again. Delete only a file this run created (see the log) |
+| After sealing, at or after the `RESTORE` question | D2 is sealed | Power off from the console if the VM is running. Detach and delete any `child3-*` that the log shows this run created. Run the restores with the step 4 blocks above |
+| A restore wait timed out | The VM is still running | Finish or power off at the console, then continue as in the row above |
