@@ -1,7 +1,7 @@
 ---
-status: proposed
-coder:
-reviewer:
+status: todo
+coder: claude
+reviewer: codex
 round: 3
 ---
 # 009b · Deterministic execution policy (uncredited)
