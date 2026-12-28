@@ -1,5 +1,5 @@
 ---
-status: adopted (Z0, 2026-12-28); review: one read-only Codex review, no repair round
+status: changes (Codex single review, 2026-12-28); unrepaired, no repair round authorised; escalated to Z0
 author: claude
 ---
 

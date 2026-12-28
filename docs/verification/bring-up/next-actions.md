@@ -73,3 +73,10 @@ Adopt the minimal rehearsal proposal. Request one narrowly scoped, read-only Cod
 - **One** read-only Codex review, with no repair round. A CHANGES verdict leaves the proposal unrepaired and goes to Z0.
 - Criterion 4 stays **UNRESOLVED** until both the review and a separate execution approval pass.
 - Pushed: 349c025..10860a8, not merged.
+- **Minimal rehearsal: the single Codex review is CHANGES (2026-12-28).** It's in `docs/reviews/rehearsal-min-round1-codex.md`. MET: S-d (parents never written) and A-b (valid negative control). NOT MET: S-a, S-b, S-c, S-e, S-f, A-a and A-c. Blocking:
+  - B1: compound host commands, and no read-only check after H11 and H12;
+  - B2: FC could act on a VM or attachment that existed before the rehearsal;
+  - B3: FC can recurse or retry, with no terminal states;
+  - B4: if G1 or G2 unexpectedly succeeded, they would print protected contents.
+  
+  The proposal is left **unrepaired**, as no repair round is authorised. Criterion 4 stays **UNRESOLVED**. Escalated to Z0.
