@@ -47,6 +47,27 @@ Candidate `6f4668e` (tests `e5f81eb`, code `6f4668e`, coder Claude). Three fresh
 
 **PO-1 is closed at the component, by static review.** Executable verification is pending.
 
-### R2-B (CO-3), R2-C (RT-1, RT-2)
+### R2-B (CO-3): statically accepted, round 1, no repair
 
-Pending.
+Candidate: tests `3f59419`, then code `959c8b8` (Codex). Three Claude Goldfish reviews, recorded verbatim (`009-r2b-code-round1-claude-*.md`):
+
+1. Correctness: no blocking or should-fix findings. NITs N1 (the typing test checks only `type(encode(...)) is bytes`) and N2 (the `_wire_*` checks are redundant with `_valid` and only partly exercised). "VERDICT: GO"
+2. Security: no blocking or should-fix findings. NIT-1 (the `str` key type of the decoded dict is asserted, not checked; not reachable) and NIT-2 (the subclasses are shown rejected, not shown unread). "VERDICT: GO"
+3. Craftsmanship: **SHOULD-FIX S1**. `_wire_event` constructs events positionally, which restates field order a second time. A later reorder of two same-typed fields would fail closed by locking out the whole ledger, with the wrong reason. NITs N1–N4. "VERDICT: GO"
+
+**CO-3 is closed at the component, by static review.** Executable verification is pending.
+
+**New obligation CO-4, from R2-B craftsmanship S1:** construct events by keyword in `_wire_event`. It isn't repaired here, because a GO round starts no repair round. It is recorded for Z0's disposition.
+
+### R2-C (RT-1, RT-2): round 1 CHANGES; one repair (within the approved budget)
+
+Candidate: tests `b9f8d78`, then docstrings `b61749e` (Codex).
+
+**Operator scope gate.** Before review, the operator compared the ASTs with docstrings stripped. They differed: the change is not docstrings only. The candidate was committed as produced, and the failure was stated in the commit subject. The reviewers therefore saw that statement in `candidate-log.txt`, so their reviews were not blind to it.
+
+Two Claude Goldfish reviews, recorded verbatim (`009-r2c-code-round1-claude-*.md`):
+
+1. Correctness: **BLOCKING B1**. `_apply` lost its `cooldown` parameter, but the caller still passes four arguments and the body still reads `cooldown`, so `choose` raises `TypeError` on any valid control entry. The fix is to restore the signature. NITs N1 (the RT-1 positive control doesn't isolate the instant fault) and N2. "VERDICT: CHANGES"
+2. Craftsmanship: **BLOCKING B1** (the same defect, out of scope). NITs N1 (the same as correctness N1) and N2 (the docstring repeats the identifier regex). "VERDICT: CHANGES"
+
+**Repair 1** goes to the same coder (Codex). Its scope is B1 only, plus optionally the N1 test hardening within the tests-only scope. A second CHANGES escalates to Z0.
