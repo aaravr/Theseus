@@ -80,3 +80,7 @@ Adopt the minimal rehearsal proposal. Request one narrowly scoped, read-only Cod
   - B4: if G1 or G2 unexpectedly succeeded, they would print protected contents.
   
   The proposal is left **unrepaired**, as no repair round is authorised. Criterion 4 stays **UNRESOLVED**. Escalated to Z0.
+
+## Final (2026-12-28)
+
+**The bring-up is closed by Z0's option (b).** See `final-status.md`. Criteria 1–3 are met; criterion 4 is UNRESOLVED and was not executed. Codex's CHANGES findings on `rehearsal-min-proposal.md` are the final status. I1-F1 is OPEN. There is no clearance and no V closure. Pushed: 10860a8..ba335e1, not merged.
