@@ -71,3 +71,14 @@ Two Claude Goldfish reviews, recorded verbatim (`009-r2c-code-round1-claude-*.md
 2. Craftsmanship: **BLOCKING B1** (the same defect, out of scope). NITs N1 (the same as correctness N1) and N2 (the docstring repeats the identifier regex). "VERDICT: CHANGES"
 
 **Repair 1** goes to the same coder (Codex). Its scope is B1 only, plus optionally the N1 test hardening within the tests-only scope. A second CHANGES escalates to Z0.
+
+**Repair 1:** `ad800e1` (Codex) restores the `cooldown: timedelta` parameter in `_apply`. It is a one-line change. N1 was deferred by the coder, on the grounds that R9 already covers the isolated naive instant. The operator AST gate now passes: `routing.py` matches `959c8b8` once docstrings are stripped. Evidence: `codex-009r2c-repair1/`.
+
+### R2-C (RT-1, RT-2): statically accepted, round 2 after one repair
+
+Two Claude Goldfish reviews, recorded verbatim (`009-r2c-code-round2-claude-*.md`):
+
+1. Correctness: B1 is resolved, and the repair introduces nothing new. NITs: N1 says the intermediate commit `b61749e` is known to be broken, so integration must not cherry-pick or bisect onto it alone. N2 says Done-when 4 needed recording; it is recorded below. "VERDICT: GO"
+2. Craftsmanship: B1 is resolved. NITs N1 and N2 carry over from round 1, and no change is requested. "VERDICT: GO"
+
+**RT-1 and RT-2 are closed at the component, by static review.** Executable verification and admission are pending for R2-A, R2-B and R2-C. The remediation branch is to be integrated as a whole merge. The broken intermediate commit `b61749e` must never be cherry-picked alone.
