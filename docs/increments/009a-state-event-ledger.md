@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: blocked
 coder:
 reviewer:
 round: 1
@@ -26,6 +26,8 @@ The Hyper-V bring-up stays closed, and its criterion 4 isn't reopened.
 - assertions scoped per function (N1).
 
 **Review:** none is requested by this draft. Z0 decides whether and when a review happens.
+
+**Status (2026-12-28): blocked.** Z0 authorised one read-only Codex review with no repair round, and kept the location at `drafts/assurance/ledger/` (D-a2). The review gave CHANGES (`docs/reviews/009a-brief-round1-codex.md`), so 009a stays blocked. The conditional assignment, Gemini to code and Codex to review, does not take effect.
 
 ## Goal
 
