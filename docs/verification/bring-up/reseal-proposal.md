@@ -69,3 +69,21 @@ Two matching restores and an unchanged D2 meet exit criteria 1–2 for the new s
 3. Remove the two `.ssh` directories (item 2). **Recommended: yes.**
 4. Add the optional vsock load block (item 4). **Default: no.** Your call, because no violation is established.
 5. Approve executing §2–§5.
+
+## 7. Z0's decisions (2026-12-28, append-only)
+
+1. I1-F4: **accepted**, within the agreed acceptance conditions.
+2. Purge `cloud-init`, `snapd`, `unattended-upgrades`: **approved**.
+3. Remove both `.ssh` directories: **approved**.
+4. Optional vsock load block: **not added**. I1-F1 stays explicitly OPEN.
+5. The consolidated reseal and two independent verification restores: **approved**.
+6. Push `7a0bb06`: **authorised**; no merge.
+
+Conditions:
+- the original sealed parent `system.vhdx` (D1) is preserved;
+- all VM storage stays on F:;
+- the S1 simulated-purge stop conditions are kept;
+- the final package inventory is checked against the approved baseline;
+- Codot's strategic assessment is obtained **before** the reseal starts;
+- no additional formal review cycle;
+- no containment clearance, no V closure and no change of scope.
