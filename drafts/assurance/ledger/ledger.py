@@ -1,20 +1,31 @@
-"""Pure event ledger and immutable projection for a single increment."""
+"""Event ledger, canonical encoding and immutable projection for one increment.
+
+The ledger checks structure and internal consistency. It supplies no policy
+decisions, persistence, authentication or independent source of anchors.
+"""
 
 import hashlib as _hashlib
 import json as _json
 from dataclasses import dataclass as _dataclass, fields as _fields, replace as _replace
 from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
 from enum import Enum as _Enum
+from typing import TypeGuard as _TypeGuard, get_args as _get_args
 
 GENESIS = "0" * 64
-_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 _MAX_INTEGER = 2147483647
-_EXIT_CLASSES = ("ok", "semantic_failure", "quota", "auth", "timeout", "crash")
+_MAX_INTEGER_TOKEN = str(_MAX_INTEGER)
+_CODER = "coder"
+_REVIEWER = "reviewer"
+_ROLES = (_CODER, _REVIEWER)
+_OK = "ok"
+_EXIT_CLASSES = (_OK, "semantic_failure", "quota", "auth", "timeout", "crash")
+_VERDICTS = ("GO", "CHANGES")
 
 
 class _Event:
     @property
     def type(self) -> str:
+        """Return the event's class name without validating its fields."""
         return type(self).__name__
 
 
@@ -43,7 +54,8 @@ class Outcome(_Event):
     verdict: str | None
 
 
-_EVENTS = {cls.__name__: cls for cls in (Started, Assigned, Outcome)}
+_EventValue = Started | Assigned | Outcome
+_EVENTS = _get_args(_EventValue)
 
 
 @_dataclass(frozen=True)
@@ -80,6 +92,12 @@ class VerdictFact:
 
 @_dataclass(frozen=True)
 class Facts:
+    """Immutable projection of accepted events, initially EMPTY.
+
+    Ledger transitions maintain the relationships between fields. Direct
+    construction does not check those relationships.
+    """
+
     started: bool = False
     increment: str | None = None
     config_digest: str | None = None
@@ -97,6 +115,8 @@ EMPTY = Facts()
 
 
 class Rejection(_Enum):
+    """Structural rejection reasons in first-failure precedence order."""
+
     malformed = "malformed"
     not_started = "not_started"
     already_started = "already_started"
@@ -130,22 +150,24 @@ class MalformedEvent(ValueError):
 
 @_dataclass
 class LedgerRejection(Exception):
+    """Raised during replay at the first malformed or rejected event."""
+
     reason: Rejection
     seq: int
 
 
-def _hex_digest(value):
+def _hex_digest(value: object) -> bool:
     return (
         type(value) is str and len(value) == 64
         and all(c in "0123456789abcdef" for c in value)
     )
 
 
-def _integer(value):
+def _integer(value: object) -> bool:
     return type(value) is int and 1 <= value <= _MAX_INTEGER
 
 
-def _text(value):
+def _text(value: object) -> bool:
     if type(value) is not str or not value:
         return False
     try:
@@ -155,98 +177,152 @@ def _text(value):
     return True
 
 
-def _valid(event):
-    if type(event) not in (Started, Assigned, Outcome):
-        return False
-    if type(event.at) is not _datetime or not 2000 <= event.at.year <= 9999:
-        return False
-    try:
-        if event.at.utcoffset() != _timedelta(0):
-            return False
-    except (TypeError, ValueError, OverflowError):
-        return False
-    if type(event) is Started:
-        return _text(event.increment) and _hex_digest(event.config_digest)
-    if not _integer(event.assignment) or not _text(event.provider):
-        return False
-    if type(event) is Assigned:
-        return (
-            _integer(event.step) and type(event.role) is str
-            and event.role in ("coder", "reviewer")
-        )
+def _valid_at(at: object) -> bool:
+    # Check the exact timezone class before invoking any offset behaviour.
     return (
-        type(event.exit_class) is str and event.exit_class in _EXIT_CLASSES
+        type(at) is _datetime
+        and 2000 <= at.year <= 9999
+        and type(at.tzinfo) is _timezone
+        and at.utcoffset() == _timedelta(0)
+    )
+
+
+def _valid_started(event: Started) -> bool:
+    return _text(event.increment) and _hex_digest(event.config_digest)
+
+
+def _valid_assigned(event: Assigned) -> bool:
+    return (
+        _integer(event.assignment) and _integer(event.step)
+        and type(event.role) is str and event.role in _ROLES
+        and _text(event.provider)
+    )
+
+
+def _valid_outcome(event: Outcome) -> bool:
+    return (
+        _integer(event.assignment) and _text(event.provider)
+        and type(event.exit_class) is str and event.exit_class in _EXIT_CLASSES
         and (event.verdict is None or (
-            type(event.verdict) is str and event.verdict in ("GO", "CHANGES")
+            type(event.verdict) is str and event.verdict in _VERDICTS
         ))
     )
 
 
+def _valid(event: object) -> _TypeGuard[_EventValue]:
+    if not any(type(event) is cls for cls in _EVENTS):
+        return False
+    if not _valid_at(event.at):
+        return False
+    if type(event) is Started:
+        return _valid_started(event)
+    if type(event) is Assigned:
+        return _valid_assigned(event)
+    return _valid_outcome(event)
+
+
 def apply(facts: Facts, event: object) -> Accepted | Rejected:
+    """Apply one event to EMPTY or ledger-produced Facts.
+
+    Return Accepted with a new projection, or Rejected with the first
+    applicable reason and the identical input Facts. Invalid events are
+    rejected without raising. Inconsistent hand-built Facts are outside
+    the contract and may raise IndexError. No policy checks are made.
+    """
     if not _valid(event):
         return Rejected(Rejection.malformed, facts)
-    if not facts.started and type(event) is not Started:
-        return Rejected(Rejection.not_started, facts)
-    if facts.started and type(event) is Started:
-        return Rejected(Rejection.already_started, facts)
+    starting = type(event) is Started
+    if facts.started == starting:
+        reason = Rejection.already_started if starting else Rejection.not_started
+        return Rejected(reason, facts)
     if facts.last_at is not None and event.at < facts.last_at:
         return Rejected(Rejection.time_regression, facts)
     if type(event) is Started:
-        return Accepted(_replace(
-            facts, started=True, increment=event.increment,
-            config_digest=event.config_digest, last_at=event.at,
-        ))
-
-    opened = facts.open_assignment
-    steps = facts.steps
+        return _start(facts, event)
     if type(event) is Assigned:
-        if opened is not None:
-            return Rejected(Rejection.assignment_open, facts)
-        if event.assignment != facts.next_assignment:
-            return Rejected(Rejection.assignment_sequence, facts)
-        if event.step not in (facts.current_step, facts.current_step + 1):
-            return Rejected(Rejection.step_sequence, facts)
-        if event.step == facts.current_step:
-            step = steps[-1]
-            if step.role != event.role:
-                return Rejected(Rejection.step_role, facts)
-            if step.completed:
-                return Rejected(Rejection.step_completed, facts)
-            steps = steps[:-1] + (
-                _replace(step, assignments=step.assignments + (event.assignment,)),
-            )
-        else:
-            steps += (StepFact(event.step, event.role, (event.assignment,), False),)
-        coders = facts.coders
-        if event.role == "coder" and event.provider not in coders:
-            coders += (event.provider,)
-        opened = OpenAssignment(event.assignment, event.step, event.role, event.provider)
-        return Accepted(_replace(
-            facts, last_at=event.at, open_assignment=opened,
-            next_assignment=facts.next_assignment + 1,
-            current_step=max(facts.current_step, event.step), steps=steps, coders=coders,
-        ))
+        return _assign(facts, event)
+    return _close(facts, event)
 
+
+def _start(facts: Facts, event: Started) -> Accepted:
+    return Accepted(_replace(
+        facts, started=True, increment=event.increment,
+        config_digest=event.config_digest, last_at=event.at,
+    ))
+
+
+def _assignment_steps(
+    facts: Facts, event: Assigned,
+) -> tuple[StepFact, ...] | Rejection:
+    """Check step sequence, role and completion, then record the launch."""
+    if event.step not in (facts.current_step, facts.current_step + 1):
+        return Rejection.step_sequence
+    if event.step != facts.current_step:
+        step = StepFact(event.step, event.role, (event.assignment,), False)
+        return facts.steps + (step,)
+
+    # A valid step is positive, so a retry always has a current, last step.
+    step = facts.steps[-1]
+    if step.role != event.role:
+        return Rejection.step_role
+    if step.completed:
+        return Rejection.step_completed
+    updated = _replace(step, assignments=step.assignments + (event.assignment,))
+    return facts.steps[:-1] + (updated,)
+
+
+def _assign(facts: Facts, event: Assigned) -> Accepted | Rejected:
+    if facts.open_assignment is not None:
+        return Rejected(Rejection.assignment_open, facts)
+    if event.assignment != facts.next_assignment:
+        return Rejected(Rejection.assignment_sequence, facts)
+    steps = _assignment_steps(facts, event)
+    if isinstance(steps, Rejection):
+        return Rejected(steps, facts)
+
+    coders = facts.coders
+    if event.role == _CODER and event.provider not in coders:
+        coders += (event.provider,)
+    opened = OpenAssignment(event.assignment, event.step, event.role, event.provider)
+    return Accepted(_replace(
+        facts, last_at=event.at, open_assignment=opened,
+        next_assignment=facts.next_assignment + 1,
+        current_step=event.step, steps=steps, coders=coders,
+    ))
+
+
+def _verdict_rejection(opened: OpenAssignment, event: Outcome) -> Rejection | None:
+    requires_verdict = opened.role == _REVIEWER and event.exit_class == _OK
+    if requires_verdict and event.verdict is None:
+        return Rejection.missing_verdict
+    if not requires_verdict and event.verdict is not None:
+        return Rejection.unexpected_verdict
+    return None
+
+
+def _close(facts: Facts, event: Outcome) -> Accepted | Rejected:
+    opened = facts.open_assignment
     if event.assignment >= facts.next_assignment:
         return Rejected(Rejection.unknown_assignment, facts)
     if opened is None or event.assignment != opened.assignment:
         return Rejected(Rejection.stale_outcome, facts)
     if event.provider != opened.provider:
         return Rejected(Rejection.provider_mismatch, facts)
-    if opened.role == "reviewer" and event.exit_class == "ok" and event.verdict is None:
-        return Rejected(Rejection.missing_verdict, facts)
-    if event.verdict is not None and (opened.role == "coder" or event.exit_class != "ok"):
-        return Rejected(Rejection.unexpected_verdict, facts)
+    reason = _verdict_rejection(opened, event)
+    if reason is not None:
+        return Rejected(reason, facts)
 
     outcome = OutcomeFact(event.assignment, event.provider, event.exit_class, event.verdict)
     verdicts = facts.verdicts
-    if opened.role == "reviewer" and event.verdict is not None:
+    steps = facts.steps
+    # Rules 13–14 ensure only a successful review carries a verdict.
+    if event.verdict is not None:
         verdicts += (VerdictFact(
             opened.step, opened.assignment, opened.provider, event.verdict,
         ),)
-    if (opened.role == "coder" and event.exit_class == "ok") or (
-        opened.role == "reviewer" and event.verdict is not None
-    ):
+    # After verdict validation, success completes either role. An open
+    # assignment always belongs to the last step because launches are serial.
+    if event.exit_class == _OK:
         steps = steps[:-1] + (_replace(steps[-1], completed=True),)
     return Accepted(_replace(
         facts, last_at=event.at, open_assignment=None, steps=steps,
@@ -254,18 +330,51 @@ def apply(facts: Facts, event: object) -> Accepted | Rejected:
     ))
 
 
+def _format_at(at: _datetime) -> str:
+    return (
+        f"{at.year:04d}-{at.month:02d}-{at.day:02d}T"
+        f"{at.hour:02d}:{at.minute:02d}:{at.second:02d}.{at.microsecond:06d}Z"
+    )
+
+
+def _parse_at(value: object) -> _datetime:
+    """Parse YYYY-MM-DDTHH:MM:SS.ffffffZ using fixed ASCII positions."""
+    if type(value) is not str or len(value) != 27:
+        raise MalformedEvent()
+    separators = (value[4], value[7], value[10], value[13], value[16], value[19], value[26])
+    if separators != ("-", "-", "T", ":", ":", ".", "Z"):
+        raise MalformedEvent()
+    parts = (
+        value[:4], value[5:7], value[8:10], value[11:13],
+        value[14:16], value[17:19], value[20:26],
+    )
+    digits = "".join(parts)
+    if not digits.isascii() or not digits.isdigit():
+        raise MalformedEvent()
+    try:
+        return _datetime(*(int(part, 10) for part in parts), tzinfo=_timezone.utc)
+    except ValueError as error:
+        raise MalformedEvent() from error
+
+
 def encode(event: object) -> bytes:
+    """Return canonical UTF-8 bytes for a valid ledger event.
+
+    Raise MalformedEvent before serialisation for invalid fields or an
+    unsupported event type. Time requires an exact datetime with an exact
+    zero-offset timezone and year 2000–9999. History is not checked.
+    """
     if not _valid(event):
         raise MalformedEvent()
     obj = {field.name: getattr(event, field.name) for field in _fields(event)}
     obj["type"] = event.type
-    obj["at"] = event.at.strftime(_TIME_FORMAT)
+    obj["at"] = _format_at(event.at)
     return _json.dumps(
         obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
     ).encode("utf-8")
 
 
-def _unique_object(pairs):
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     obj = {}
     for key, value in pairs:
         if key in obj:
@@ -274,21 +383,40 @@ def _unique_object(pairs):
     return obj
 
 
-def _reject_number(token):
+def _reject_number(token: str) -> None:
     raise MalformedEvent()
 
 
-def _parse_integer(token):
+def _parse_integer(token: str) -> int:
+    width = len(_MAX_INTEGER_TOKEN)
     if not (
-        1 <= len(token) <= 10 and token[0] in "123456789"
+        1 <= len(token) <= width and token[0] in "123456789"
         and all(c in "0123456789" for c in token)
-        and (len(token) < 10 or token <= "2147483647")
+        and (len(token) < width or token <= _MAX_INTEGER_TOKEN)
     ):
         raise MalformedEvent()
     return int(token, 10)
 
 
-def decode(data: bytes) -> Started | Assigned | Outcome | Rejection:
+def _event_from_object(obj: object) -> _EventValue:
+    """Require exactly the named event's fields and parse its wire time."""
+    if type(obj) is not dict or type(obj.get("type")) is not str:
+        raise MalformedEvent()
+    name = obj.pop("type")
+    cls = next((candidate for candidate in _EVENTS if candidate.__name__ == name), None)
+    if cls is None or obj.keys() != {field.name for field in _fields(cls)}:
+        raise MalformedEvent()
+    obj["at"] = _parse_at(obj["at"])
+    return cls(**obj)
+
+
+def decode(data: bytes) -> _EventValue | Rejection:
+    """Return the event represented by exact canonical bytes.
+
+    Wrong types, invalid fields and noncanonical encodings return
+    Rejection.malformed without raising a parsing exception. Decoding
+    checks neither chain integrity nor event order.
+    """
     if type(data) is not bytes:
         return Rejection.malformed
     try:
@@ -297,25 +425,19 @@ def decode(data: bytes) -> Started | Assigned | Outcome | Rejection:
             text, object_pairs_hook=_unique_object, parse_float=_reject_number,
             parse_constant=_reject_number, parse_int=_parse_integer,
         )
-        if type(obj) is not dict or type(obj.get("type")) is not str:
-            return Rejection.malformed
-        cls = _EVENTS.get(obj.pop("type"))
-        if cls is None or obj.keys() != {field.name for field in _fields(cls)}:
-            return Rejection.malformed
-        at = obj["at"]
-        if type(at) is not str or len(at) != 27:
-            return Rejection.malformed
-        obj["at"] = _datetime.strptime(at, _TIME_FORMAT).replace(tzinfo=_timezone.utc)
-        event = cls(**obj)
-        if not _valid(event) or encode(event) != data:
-            return Rejection.malformed
-        return event
+        event = _event_from_object(obj)
     except (ValueError, TypeError, OverflowError, RecursionError):
+        # MalformedEvent from the JSON hooks and time parser is a ValueError.
         return Rejection.malformed
+    if not _valid(event) or encode(event) != data:
+        return Rejection.malformed
+    return event
 
 
 @_dataclass(frozen=True)
 class Record:
+    """One chain entry whose digest covers its sequence, link and payload."""
+
     seq: int
     prev: str
     payload: bytes
@@ -330,6 +452,8 @@ class IntegrityOk:
 
 @_dataclass
 class IntegrityError(Exception):
+    """First chain failure, returned by verification and raised by replay."""
+
     kind: str
     seq: int
 
@@ -355,19 +479,32 @@ def _digest(seq: int, prev: str, payload: bytes) -> str:
     return _hashlib.sha256(preimage).hexdigest()
 
 
-def verify_internal(log: tuple[Record, ...]) -> IntegrityOk | IntegrityError:
-    """Check internal consistency only.
+def _require_log(log: object) -> None:
+    if type(log) is not tuple:
+        raise TypeError("A ledger log must be an exact tuple")
 
-    Cannot detect a removed tail, an extension or a wholesale rewrite
-    with recomputed digests.
+
+def _well_shaped(record: object) -> _TypeGuard[Record]:
+    return (
+        type(record) is Record and type(record.seq) is int
+        and _hex_digest(record.prev) and _hex_digest(record.digest)
+        and type(record.payload) is bytes
+    )
+
+
+def verify_internal(log: tuple[Record, ...]) -> IntegrityOk | IntegrityError:
+    """Check an exact tuple of records, raising TypeError for any other log.
+
+    Return IntegrityOk with length and head, or the first IntegrityError
+    by index, checking shape, sequence, link and digest in that order.
+    Payload semantics are unchecked. Internal consistency cannot detect
+    a removed tail, an extension or a wholesale rewrite with recomputed
+    digests.
     """
+    _require_log(log)
     head = GENESIS
     for i, record in enumerate(log):
-        if (
-            type(record) is not Record or type(record.seq) is not int
-            or not _hex_digest(record.prev) or not _hex_digest(record.digest)
-            or type(record.payload) is not bytes
-        ):
+        if not _well_shaped(record):
             return IntegrityError("shape", i)
         if record.seq != i:
             return IntegrityError("seq_gap", i)
@@ -382,6 +519,15 @@ def verify_internal(log: tuple[Record, ...]) -> IntegrityOk | IntegrityError:
 def verify_anchored(
     log: tuple[Record, ...], expected_head: str, expected_length: int,
 ) -> AnchorOk | IntegrityError | AnchorError:
+    """Check an exact tuple against a separately supplied head and length.
+
+    Raise TypeError for any other log and ValueError for a malformed
+    digest or a length that is not an exact nonnegative integer.
+    Return the first internal failure, then any length or head mismatch,
+    otherwise AnchorOk. This does not authenticate the supplied anchors
+    or check payload semantics.
+    """
+    _require_log(log)
     if type(expected_length) is not int or expected_length < 0:
         raise ValueError("Invalid expected length")
     if not _hex_digest(expected_head):
@@ -397,6 +543,12 @@ def verify_anchored(
 
 
 def fold(log: tuple[Record, ...]) -> Facts:
+    """Verify and replay the same exact tuple, returning Facts or EMPTY.
+
+    Raise TypeError for any other log. An IntegrityError anywhere in
+    the chain takes precedence over the first LedgerRejection during
+    decoding or application. Replay supplies no external anchor check.
+    """
     integrity = verify_internal(log)
     if isinstance(integrity, IntegrityError):
         raise integrity
@@ -415,12 +567,23 @@ def fold(log: tuple[Record, ...]) -> Facts:
 def append(
     log: tuple[Record, ...], event: object,
 ) -> tuple[tuple[Record, ...], Facts] | Rejected:
+    """Fold and extend the same exact tuple without mutating it.
+
+    Raise TypeError for any other log and propagate IntegrityError or
+    LedgerRejection from the existing history before checking the event.
+    Return Rejected for an invalid or inconsistent proposal, otherwise
+    return the extended tuple and Facts obtained from the stored bytes.
+    This performs no persistence or external anchor check.
+    """
     facts = fold(log)
-    result = apply(facts, event)
+    try:
+        payload = encode(event)
+    except MalformedEvent:
+        return Rejected(Rejection.malformed, facts)
+    result = apply(facts, decode(payload))
     if isinstance(result, Rejected):
         return result
     seq = len(log)
     prev = log[-1].digest if log else GENESIS
-    payload = encode(event)
     record = Record(seq, prev, payload, _digest(seq, prev, payload))
     return log + (record,), result.facts
