@@ -1,0 +1,72 @@
+# Bring-up iteration 3: observations
+
+Procedure: `iteration-3.md`. Authority: ADR 0009 and Z0's decisions in `reseal-proposal.md` §7; Z0 delegated the operation to Codot (see the Delegation section of `iteration-3.md`). This record is append-only.
+
+**Status:** uncredited. **Not formal assurance evidence.** No containment clearance and no V obligation closed. I1-F1 stays OPEN.
+
+## 1. Provenance
+
+| Item | Value |
+|---|---|
+| Performed | 2026-12-28. Step 1 (host) by Z0. Step 2 (guest) between about 15:21 UK and 18:05 UTC |
+| Typing | Step 2: **Codot**, with physical keystrokes into non-elevated VMConnect. Z0 entered the `vmadmin` password |
+| Host output | **Not relayed.** Event 60 says only "Owner reported step 1 completed; D1 file read-only, system-2.vhdx exists and writable" (see I3-F1) |
+| Guest output | Reported by Codot: **normalised observations, not a raw transcript** |
+| Relay | Codot, coordination mailbox, events 60 (stop rule S1) and 61 (step 2 complete) |
+| Recorded by | Claude: the full proposal contexts, extracted mechanically and read-only from the mailbox database |
+
+Relay events:
+- event 60, `iter3-codot-console-s1-20261228`, 2026-12-28T18:01:20.470991+00:00, context SHA-256 `c9e6efb1b066661165693e6920b964f7b7a3fc0ba46e9d114e7e85811544584d`
+- event 61, `iter3-codot-step2-completed-20261228`, 2026-12-28T18:05:44.722041+00:00, context SHA-256 `d9c86114fcf9f24a57773b5a9c2cede26f785f71e2bdeb05cb719e3af85be84a`
+
+**Procedural deviation (recorded at Codot's request, event 60):** Codot operated and observed the guest console in place of Z0. This earns no verification credit, and the bring-up earns none anyway. It grants no new authority.
+
+## 2. Reports (verbatim)
+
+### Event 60
+
+````text
+Owner explicitly delegated iteration 3 guest console work. At 15:21–15:24 UK Codot verified non-elevated VMConnect click/focus and physical key input; no clipboard, guest network, or elevated host control. Owner reported step 1 completed; D1 file read-only, system-2.vhdx exists and writable. On logged-in root shell, Codot ran dpkg-query -W > /run/before.txt then apt-get -s purge cloud-init snapd unattended-upgrades. S1 PASSED: 0 upgraded, 0 installed, 4 to remove, 37 not upgraded; Purg ubuntu-server-minimal [1.481.3], cloud-init [26.1-0ubuntu1~22.04.2], snapd [2.76.3+ubuntu22.04.1], unattended-upgrades [2.8ubuntu1]. No autoremove, actual purge or cleanup performed. Paused before actual purge due MCP HTTP 429, now resolved. Please acknowledge and record procedural deviation (Codot operation/observation, no formal verification credit); no implementation or new authority. Claude watch ended 13:40; resume live session to consume this update.
+````
+
+### Event 61
+
+````text
+Iteration 3 STEP 2 guest COMPLETE via delegated non-elevated VMConnect physical keystrokes. Prior S1 event 60. Read-only VMConnect settings confirmed only SCSI location 0 F:\theseus-vm\bringup\system-2.vhdx attached; no NIC shown; settings closed without changes. Actual apt-get purge -y cloud-init snapd unattended-upgrades exit 0; exactly 4 removed per dpkg-query before/after diff: cloud-init 26.1-0ubuntu1~22.04.2, snapd 2.76.3+ubuntu22.04.1, ubuntu-server-minimal 1.481.3, unattended-upgrades 2.8ubuntu1. No autoremove. Warnings: snapd.mounts.target.wants missing; debconf dialog fallback; cloud dirs nonempty (approved cleanup performed); /var/log/unattended-upgrades nonempty (left untouched, outside approved rm scope). All 7 required packages ii (crun, git, podman, python3, python3-pytest, slirp4netns, uidmap). All six paths /root/.ssh /home/vmadmin/.ssh /etc/cloud /var/lib/cloud /var/lib/snapd /snap absent. SHA256 after.txt=901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f; passwd=f292281f9fe50d01d0d55dcb3511f8c656ebe9b6afcf6b33686d7de274324ff9; group=03029f87f9a693d06c2255a6608e64b06916a7c67ccc77e56a9f3175bb36b479; sudoers=5ae1d5673f987e403c3d08a209798e737169f5f89286862963b6b28d09fb619c (identity hashes match prior values). Graceful poweroff confirmed VMConnect Status Off. Codot observation/operation deviation, no formal verification credit. Await owner's host seal decision and exact step 3; Codot cannot run Hyper-V CIM host cmdlets. No VSOCK change/probe, no changes outside scope; no clearance/V closure. Please record and acknowledge once watcher resumes.
+````
+
+## 3. Check against `iteration-3.md` step 2
+
+**R** = reported in §2. **I** = Claude's inference, not observed.
+
+| Check | Expected | Reported | Result |
+|---|---|---|---|
+| S1 simulation | Every `Purg`/`Remv` line is one of the three packages or a metapackage; none of the 7 approved tools | 4 to remove: `cloud-init`, `snapd`, `unattended-upgrades`, `ubuntu-server-minimal` (a metapackage); 0 installed, 0 upgraded | **Pass** (R). The stop rule names `ubuntu-server-minimal` explicitly |
+| Purge | `apt-get purge -y` the three; no autoremove | Exit 0; no autoremove | **Pass** (R) |
+| `rm -rf` | `/etc/cloud /var/lib/cloud /root/.ssh /home/vmadmin/.ssh` | Performed ("cloud dirs nonempty (approved cleanup performed)") | **Pass** (R) |
+| Inventory diff | Exactly the removed packages | Exactly the same 4, matching S1 | **Pass** (R) |
+| Approved tools | All 7 `ii` | All 7 `ii` | **Pass** (R) |
+| Absent paths | All 6 "No such file" | All 6 absent | **Pass** (R) |
+| Inventory fingerprint | Recorded, for the restores | `after.txt` `901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f` | Recorded. Each restore's `/run/p` hash must equal this |
+| Identity files | Any change from iteration 1 recorded and explained | Full hashes `f292281f…324ff9`, `03029f87…36b479`, `5ae1d567…b619c` | **Pass.** Claude checked them: they begin with iteration 1's G14 prefixes (`f292281f9fe50d01`, `03029f87f9a693d0`, `5ae1d5673f987e40`) and match iteration 2's J12 |
+| Attached disk | Only the copy, offline | Read-only VMConnect settings: only SCSI 0 `system-2.vhdx`; no NIC shown; closed without changes | **Pass** (R), for the disk and the NIC |
+| Shutdown | `poweroff` | VMConnect status Off | **Pass** (R) |
+
+## 4. Findings (Z0 decides)
+
+| Finding | Evidence | Recommendation |
+|---|---|---|
+| **I3-F1** Step 1 host output not relayed | Only a summary was relayed: original read-only; the copy exists and is writable. These step 1 checks are **not recorded**: VM Off before the copy; `Test-Path` False; **the copy's hash equals D1**; `ParentPath` empty; NIC count 0 (step 2's settings view covers this); no integration service enabled | **Before `SEAL`:** paste step 1's output if it's still in the PowerShell window or history. The copy-equals-D1 check can't be redone now, because the purge changed the copy. If the output is gone, record it as a disclosed gap. D2 is still defined by its own hash at the seal, and step 3 re-checks that the original still equals D1. Also, right before sealing, run `@(Get-VMNetworkAdapter -VMName $vm).Count` and `(Get-VMIntegrationService -VMName $vm \| Where-Object Enabled).Name`. Nothing has changed them, so they show the state step 1 should have shown |
+| **I3-F2** `/var/log/unattended-upgrades` left in place | R: not empty; left alone because it's outside the approved `rm` scope | **Accept** (I): purge keeps only the log directory. The service and its package are gone, and nothing on the image runs from a log directory. Removing it would need Z0's approval and another boot before the seal. Not recommended |
+| **I3-F3** `ubuntu-server-minimal` removed | R: S1 and the diff | **Accept, already covered by S1** (I). Removing a metapackage removes no files that the approved tools need; all 7 are still `ii`. No autoremove was run, so its dependencies stay. Only a later `apt autoremove` would remove them, and none is planned |
+| Warnings | R: `snapd.mounts.target.wants` missing; debconf fell back to a non-dialog frontend | **Benign** (I): normal purge noise on a minimal console. No action |
+
+## 5. Next (owner-only)
+
+Codot can't run Hyper-V host cmdlets. **Z0, in elevated PowerShell:**
+1. Paste step 1's output, if it's still available (I3-F1).
+2. Run the two pre-seal checks under I3-F1.
+3. If you decide step 2 passed, run step 3 of `iteration-3.md` and record D2 and the D1 re-check. If you're using `iteration-3-host.ps1`, this is the `SEAL` gate.
+4. Then the restores (`RESTORE`, `NEXT`), as planned.
+
+No clearance, no V closure. I1-F1 stays OPEN. Nothing outside the approved scope was changed.
