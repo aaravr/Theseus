@@ -37,4 +37,7 @@ Pending. Recorded here separately when the code reviews conclude.
 
 ## Status
 
+- **Executable verification:** pending.
+- **Assurance admission:** pending.
+
 Static brief approval only. No executable verification, assurance admission, containment clearance or V-closure is claimed.

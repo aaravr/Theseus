@@ -96,6 +96,14 @@ class Rejected:
 
 @dataclass(frozen=True)
 class Evaluation:
+    """Budgets derived from the facts and controls.
+
+    Repair and failover counts cover the whole increment.
+    ``attempts_in_step`` counts attempt charges in the last step only;
+    ``max_step_attempts`` is the largest per-step count over all steps, so
+    an exhausted earlier step still blocks a later approval.
+    """
+
     paused: bool
     repair_used: int
     failover_used: int
@@ -202,9 +210,12 @@ def _charges(facts: Facts) -> tuple[tuple[int, _Charge], ...]:
 
 
 def _attempts(facts: Facts, charges: tuple[tuple[int, _Charge], ...]) -> list[int]:
-    """Attempt charges per step, in step order."""
-    charged = [step for step, charge in charges if charge is _Charge.attempt]
-    return [charged.count(step.step) for step in facts.steps]
+    """Attempt charges per step, in step order, counted in one pass."""
+    per_step: dict[int, int] = {step.step: 0 for step in facts.steps}
+    for step_number, charge in charges:
+        if charge is _Charge.attempt:
+            per_step[step_number] += 1
+    return [per_step[step.step] for step in facts.steps]
 
 
 def _evaluation(facts: Facts, controls: _Controls, config: PolicyConfig) -> Evaluation:
@@ -225,7 +236,11 @@ def _evaluation(facts: Facts, controls: _Controls, config: PolicyConfig) -> Eval
 def evaluate(
     facts: Facts, controls: tuple[object, ...], config: PolicyConfig,
 ) -> Evaluation | Rejected:
-    """Validate controls in order, then derive every budget from the facts."""
+    """Validate controls in order, then derive every budget from the facts.
+
+    Returns the first invalid control as ``Rejected`` (zero-based index),
+    otherwise the ``Evaluation`` whose fields are documented on that class.
+    """
     read = _read_controls(controls, config.failover_bound)
     if isinstance(read, Rejected):
         return read

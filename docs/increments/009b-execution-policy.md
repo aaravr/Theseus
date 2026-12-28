@@ -3,7 +3,7 @@ status: todo
 coder: claude
 reviewer: codex
 round: 3
-code_round: 1
+code_round: 2
 ---
 # 009b · Deterministic execution policy (uncredited)
 

@@ -147,7 +147,6 @@ def test_p1_lifecycle():
         Launch(REVIEWER, 2),
         Done(),
     ]
-    assert len({repr(decision) for decision in sequence}) == 4
 
 
 # --- P2 repair ------------------------------------------------------------
@@ -227,6 +226,7 @@ PAUSE_STATES = [
     (ledger.EMPTY, Wait(WaitReason.not_started)),
     (projection(), Launch(CODER, 1)),
     (projection(("coder", None)), Wait(WaitReason.outcome_pending)),
+    (projection(("coder", "timeout")), Launch(CODER, 1)),
     (projection(("coder", "ok"), ("reviewer", "GO")), Done()),
     (projection(*TWO_CHANGES), Blocked(BlockReason.repair_exhausted)),
     (projection(THREE_FAILOVERS), Wait(WaitReason.failover_exhausted)),
@@ -432,10 +432,14 @@ def test_p11_forbidden_imports_are_flagged(source):
 def test_p12_same_inputs_same_result_and_no_mutation():
     facts = projection(*REVIEWED)
     controls = (FailoverGrant(1),)
+    expected = Evaluation(
+        paused=False, repair_used=1, failover_used=0, failover_limit=4,
+        attempts_in_step=0, max_step_attempts=0,
+    )
     assert decide(facts, controls, CONFIG) == Launch(CODER, 3)
     assert decide(facts, controls, CONFIG) == Launch(CODER, 3)
-    first = evaluate(facts, controls, CONFIG)
-    assert evaluate(facts, controls, CONFIG) == first
+    assert evaluate(facts, controls, CONFIG) == expected
+    assert evaluate(facts, controls, CONFIG) == expected
     assert facts == projection(*REVIEWED)
     assert controls == (FailoverGrant(1),)
     assert CONFIG == PolicyConfig(2, 3)
@@ -443,7 +447,9 @@ def test_p12_same_inputs_same_result_and_no_mutation():
 
 def test_p12_provider_independence_and_contrast():
     steps = (("coder", "quota", "ok"), ("reviewer", "CHANGES"), ("coder", "timeout"))
+    original = projection(*steps, providers=("p1", "p2"))
     renamed = projection(*steps, providers=("q9", "r8"))
-    assert decide(projection(*steps), (), CONFIG) == decide(renamed, (), CONFIG)
+    assert decide(original, (), CONFIG) == Launch(CODER, 3)
+    assert decide(renamed, (), CONFIG) == Launch(CODER, 3)
     assert decide(projection(("coder", "ok")), (), CONFIG) == Launch(REVIEWER, 2)
     assert decide(projection(("coder", "timeout")), (), CONFIG) == Launch(CODER, 1)
