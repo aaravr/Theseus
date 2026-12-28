@@ -1,7 +1,7 @@
 ---
-status: proposed
-coder:
-reviewer:
+status: todo
+coder: claude
+reviewer: codex
 round: 1
 ---
 # 009d · Application coordinator: next-step use case (uncredited)
@@ -10,7 +10,9 @@ round: 1
 - **Authority:** Z0, 2026-12-28, item 9: "Once 009c is statically accepted, prepare the smallest possible application coordinator increment that composes the ledger, execution policy and router through their approved contracts."
 - **Status:** 009c is statically accepted at `f8d063f`.
 - **Brief author:** Claude. Roles follow rotation, since Codex authored 009c.
-- **Review and implementation roles:** Z0 assigns them. No review has started.
+- **Roles (Z0):** Claude implements. Codex reviews independently, in fresh read-only Goldfish sessions, for **correctness**, **craftsmanship** and **security**.
+- **Budget:** at most two rounds, with one repair. A second CHANGES escalates to Z0.
+- **Architectural place (Z0):** 009d belongs to the **deterministic governance kernel**. That kernel will eventually serve the persistent Supervisor Agent and the specialised multi-agent architecture. This increment does **not** implement those agents, and it isn't expanded towards them.
 
 **Provenance (the approved contracts):**
 
@@ -21,7 +23,15 @@ round: 1
 | Routing | `drafts/assurance/routing/routing.py` (009c) | `bf96cab`, recorded at `f8d063f` |
 | Baseline | `docs/architecture/craftsmanship-baseline.md` §7 (entry point) | `d13eabe` |
 
-**Base: decision D1, for Z0.** This branch starts from 009c, which still contains the **unremediated** ledger (`fb781b7`). Implementation needs one tree holding the remediated ledger, 009b and 009c. `feature/009a-ledger-remediation` and `feature/009c-provider-routing` touch disjoint files, so combining them in a local integration commit on this branch has no conflicts. That is a merge of feature branches; no PR and nothing into `develop` or `main`. **Implementation does not start until Z0 approves D1.** Implementing against the unremediated ledger is not an option: 009d must not depend on M1 or L1.
+**Base: D1, approved by Z0.** Integration commit `7009d77` merges `feature/009a-ledger-remediation` at `749e07b` into this branch. It is a feature-branch integration only: nothing goes into `develop` or `main`, and no PR is opened. The component revisions in the implementation base are:
+
+| File | Last changed at | sha256 |
+|---|---|---|
+| `drafts/assurance/ledger/ledger.py` | `222bb3b` (009a-R) | `6ebd9e6d386a3773a63e4265e43e7872e2b6e87778087cca4f1cabf5b15d0ba0` |
+| `drafts/assurance/policy/policy.py` | `5188be0` (009b) | `c83c9a9eceead703ff0c29433e75276f35f8f1ee499e974dbb80138e1eb40c86` |
+| `drafts/assurance/routing/routing.py` | `bf96cab` (009c) | `9244dbd300806b15c6e5e4333562b0f04f9571f7ab6eacbdc7d9dd409f6c6177` |
+
+009d uses these unchanged and doesn't depend on M1 or L1, which are closed in `222bb3b`.
 
 **Standing rules:**
 - No agent executes repository code or tests.
@@ -53,24 +63,24 @@ It performs nothing. It returns an intent and, for a launch, the proposed `Assig
 
 ## Inputs
 
-`next_step(log, controls, policy_config, routing_history, routing_config, now)`:
+`next_step(log, controls, routing_history, config, now)`:
 
 | Input | Type | Passed to |
 |---|---|---|
 | `log` | exact `tuple[ledger.Record, ...]` | `ledger.fold`, which raises `TypeError` on anything else (ledger R1) |
 | `controls` | `tuple[object, ...]` | `policy.decide` |
-| `policy_config` | exact `policy.PolicyConfig` | `policy.decide` |
 | `routing_history` | `tuple[object, ...]` | `routing.choose` |
-| `routing_config` | exact `routing.RoutingConfig` | `routing.choose` |
+| `config` | exact `CoordinatorConfig` | `config.policy` to `policy.decide`, and `config.routing` to `routing.choose` |
 | `now` | `datetime` | `routing.choose`, and the proposed event's `at` |
 
-**Exact config types (RT-3).** `next_step` raises `TypeError` unless `type(policy_config) is PolicyConfig` and `type(routing_config) is RoutingConfig`. A subclass that skips validation is refused. Configs mutated through `object.__setattr__` remain a caller obligation, recorded as residual.
+That is five parameters, at the §5 maximum. Each is an independent, explicit dependency (§2), so no exception is needed.
 
-**Six parameters.** This exceeds the §5 maximum of 5. Options:
-- **(a)** Request an exception: every input is an independent, explicit dependency (§2), and bundling them adds a wrapper that decides nothing.
-- **(b)** Bundle the two configs into a frozen `CoordinatorConfig(policy, routing)`, which brings it to 5 at the maximum.
+**`CoordinatorConfig(policy: PolicyConfig, routing: RoutingConfig)`** is a frozen dataclass approved by Z0. It is a domain concept, not a parameter-count workaround: it is **the governance configuration of one increment**. That is the operating envelope fixed when the increment starts: budgets, roster and cooldown. Both halves always travel together, and a later increment will bind them as a whole through the ledger's `config_digest`. It holds no logic beyond its boundary check and introduces no defaults.
 
-**The brief recommends (b),** to stay within the limits without needing an exception. The reviewer may confirm or reject that.
+**Routing configuration validation boundary (RT-3):**
+- **What is validated, and where:** the roster's identities, distinctness and container type, and the cooldown's type and sign, are validated **once**, by `RoutingConfig.__post_init__` (009c). 009d never revalidates them, which avoids duplicating eligibility or identity rules.
+- **What 009d adds:** `CoordinatorConfig.__post_init__` raises `TypeError` unless `type(policy) is PolicyConfig` and `type(routing) is RoutingConfig`. A subclass whose `__post_init__` could skip validation is refused at that point. `next_step` raises `TypeError` unless `type(config) is CoordinatorConfig`.
+- **Residual (RT-3 stays open):** a config mutated after construction through `object.__setattr__` defeats any frozen value object. The composition root that builds configs from external data (a later increment) must build them only through the constructors and never mutate them. 009d documents this in `CoordinatorConfig`'s docstring and doesn't claim to close it.
 
 ## Behaviour
 
@@ -101,7 +111,7 @@ It performs nothing. It returns an intent and, for a launch, the proposed `Assig
 | C2 author exclusion end to end | Coder `alpha` fails with `quota`, then `beta` codes `ok`. Reviewer → `gamma`, because both former coders are excluded through `facts.coders` | With every roster member in `facts.coders` → `Hold(routing.Wait(no_eligible_provider))`, never a self-review |
 | C3 holds pass through | Each policy `Wait`, `Blocked`, `Done` and `Rejected` from 009b returns as `Hold` of that exact value, and routing isn't consulted: a `routing_history` that would be rejected is ignored | A routing rejection (for example, an invalid `routing_history` entry) under a policy `Launch` → `Hold(routing.Rejected(...))` with the exact reason and index |
 | C4 role conversion | A policy `Launch(reviewer, n)` routes as `routing.Role.reviewer`, and the proposal carries `"reviewer"` | The source contains exactly one role conversion; an AST check finds no other `Role(` call |
-| C5 boundary types | Exact tuples and configs are accepted | A list or generator `log` → `TypeError` (from the ledger). A `PolicyConfig` or `RoutingConfig` subclass → `TypeError`. An integrity-broken log → `IntegrityError`, never a decision |
+| C5 boundary types | Exact tuples and an exact `CoordinatorConfig` are accepted, and the config is frozen (`FrozenInstanceError`) | A list or generator `log` → `TypeError` (from the ledger). `CoordinatorConfig` built with a `PolicyConfig` or `RoutingConfig` subclass → `TypeError`. A `CoordinatorConfig` subclass, or a bare `PolicyConfig`, passed as `config` → `TypeError`. An integrity-broken log → `IntegrityError`, never a decision |
 | C6 cooldown | `alpha` cooling at `T` → coder `beta` at `T` and `alpha` at `T + cooldown` | Quarantined `alpha` → `beta` at any instant |
 | C7 imports | An AST probe over the non-empty `drafts/assurance/application/*.py` finds only allowlisted imports | It flags `from theseus import coordinator`, `import subprocess`, `import os`, an SDK import, and any `from drafts.assurance.<x> import _private` |
 | C8 determinism | The same inputs give the same literal result twice, and the inputs equal independently built snapshots afterwards | Changing one outcome (`ok` → `timeout`) changes the literal result to the retry proposal |
@@ -113,17 +123,28 @@ It performs nothing. It returns an intent and, for a launch, the proposed `Assig
 - `config_digest` binding.
 - Mapping ledger `Outcome` instants into routing `CooldownStarted`. That belongs to ingestion in a later increment.
 - Any change to the ledger, policy or routing.
-- Open obligations CO-3, RT-1 and RT-2 stay with their components.
+- Supervisor Agent, multi-agent roles and any agent behaviour.
+
+## Preserved obligations (not waived)
+
+| ID | Component | Obligation | 009d's position |
+|---|---|---|---|
+| CO-3 | Ledger | Strict typing fails in `_valid`, `apply` and `_EVENTS` | Not waived. 009d never weakens exact-type checks. 009d's own code must be strictly typed. |
+| RT-1 | Routing | Two check-order pairs have no regression test | Not waived. C3 doesn't stand in for those tests. |
+| RT-2 | Routing | Public contract docstrings are missing | Not waived |
+| RT-3 | Routing | `RoutingConfig` is trusted as validated | Validation boundary documented above. The residual stays open. |
+
+These stay open until a separately approved repair closes each one, with its own regression verification.
 
 ## Review and Done when
 
 **Review:**
-- Fresh read-only Goldfish sessions from the provider that didn't code it: correctness, craftsmanship, and security if Z0 keeps it.
+- Fresh read-only Codex Goldfish sessions, one each for correctness, craftsmanship and security, all required.
 - Craftsmanship is a required acceptance dimension.
 - At most two rounds, with one repair. A second CHANGES escalates to Z0.
 
 **`done` means statically accepted only.** All of these must hold:
-1. D1 was approved and recorded, and the base contains the remediated ledger.
+1. D1 is recorded (`7009d77`), and the base contains the component revisions listed above.
 2. The tests were committed before the code.
 3. The implementation interval touches only `drafts/assurance/application/`.
 4. Every required review returned GO, recorded verbatim.
