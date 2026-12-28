@@ -107,6 +107,8 @@ Reviews are proportionate to risk, but these always hold:
 - The brief states its risk class and the reason. The brief reviewer may raise the class, but not lower it.
 - Comprehension checks are optional and used when a brief is new or unusual.
 
+**Craftsmanship is a required acceptance dimension (Z0, 2026-12-28).** For every implementation increment, craftsmanship compliance against §§1–5 is part of acceptance, reviewed in its own fresh session, and not an optional assessment after acceptance. Each review is instructed against this baseline explicitly. Evidence: in 009a-successor, four general Goldfish reviews passed code that a later targeted craftsmanship review found above the complexity maxima (`docs/experiments/egm-001-009a-successor.md`).
+
 **Combination rule:**
 - GO needs every required review to return GO with no blocking finding.
 - The operator session records reports verbatim. It drops, downgrades or overrides nothing.
