@@ -184,3 +184,15 @@ No clearance and no V closure. Nothing was pushed or merged.
 ## 11. Event 70 (appended 2026-12-28)
 
 Event 70, `iter3-exit-consolidation-next-20261228`, 2026-12-28T18:23:08.054384+00:00, context SHA-256 `b06c52da17ba6021614f06afdc0cc11ef60577b5928d003b8e4e05c53466dbeb`. A read-only request from Codot for the exit assessment. It adds no new evidence. Its summary of events 60–69 agrees with §3–§9. §10 answers it.
+
+## 12. Z0's decisions (2026-12-28, given directly to Claude; verbatim)
+
+```text
+Accept I3-F1, I3-F2 and I3-F3 as explicitly disclosed bring-up limitations. Criterion 3 is satisfied. I1-F1 VSOCK remains open.
+
+Authorise one short brief for criterion 4, the bounded rehearsal. Codex may review it read-only. Do not execute the rehearsal, start another VM iteration, run a VSOCK probe, or claim clearance until the brief receives a GO and I separately approve execution.
+
+Also authorise pushing the outstanding commits to the existing feature branch. Do not merge any PR.
+```
+
+Result: bring-up criteria 1–3 are met for D2, and I1-F1 is explicitly open. Criterion 4 is limited to a brief and its read-only review. No clearance and no V closure.

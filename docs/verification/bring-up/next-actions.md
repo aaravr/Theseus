@@ -49,3 +49,4 @@ Everything referenced here is committed and pushed. It is in draft PRs #8 (`feat
 - **Iteration 3 is done** (mailbox events 60–69): purge, seal (D2 `4414748E…58E05E63`), two restores and cleanup. D1 is unchanged. It's recorded in `iteration-3-observations.md`, which includes the exit assessment in §10.
 - Criteria 1–2 are met for D2. Criterion 3 waits on Z0's decision on I3-F1, I3-F2 and I3-F3. I1-F1 stays OPEN.
 - Next: Z0 decides; then, if Z0 approves, a brief for the bounded rehearsal and its probe, with a read-only Codex review. The commits are local; pushing them needs Z0.
+- **Z0, 2026-12-28 (verbatim in `iteration-3-observations.md` §12):** I3-F1, I3-F2 and I3-F3 are accepted, so criterion 3 is satisfied, and I1-F1 stays OPEN. One criterion-4 brief is authorised, with a read-only Codex review. Nothing is executed until the brief gets a GO and Z0 separately approves execution. The push of the outstanding commits is authorised; nothing is merged.
