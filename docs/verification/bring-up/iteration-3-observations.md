@@ -180,3 +180,7 @@ Against the bring-up exit criteria (`iteration-1.md`, ADR 0009):
 **Shortest next step (Z0's decision):** one decision that accepts I3-F1, I3-F2 and I3-F3 as above. That would meet criterion 3 for D2, with I1-F1 explicitly open. Then Z0 decides whether to start criterion 4. Its first step would be a short brief for the bounded rehearsal and its probe, reviewed by Codex in read-only mode. Nothing has been executed or authorised beyond iteration 3.
 
 No clearance and no V closure. Nothing was pushed or merged.
+
+## 11. Event 70 (appended 2026-12-28)
+
+Event 70, `iter3-exit-consolidation-next-20261228`, 2026-12-28T18:23:08.054384+00:00, context SHA-256 `b06c52da17ba6021614f06afdc0cc11ef60577b5928d003b8e4e05c53466dbeb`. A read-only request from Codot for the exit assessment. It adds no new evidence. Its summary of events 60–69 agrees with §3–§9. §10 answers it.
