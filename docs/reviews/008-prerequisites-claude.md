@@ -27,3 +27,18 @@ Date: 2026-12-26, 20:15 to 20:20 UTC. Verifier: claude (Opus). Context: an agent
 3. **W2 signature:** either amend the brief to accept the Windows-side refusal, or unregister the handler at boot (as root: `echo -1 > /proc/sys/fs/binfmt_misc/WSLInterop`, run from a boot unit) to get the expected `exec format error`.
 4. **W5 `pkexec`:** either amend the brief to accept "authentication required, no agent" as polkit's denial, or add a polkit rule that returns `no` for non-owner contexts.
 5. **W2 before-evidence:** PowerShell is not captured. Accept that gap, or re-enable interop for one capture.
+
+## Addendum, W4: root's user-manager Podman units (2026-12-27, append-only)
+
+This adds to the W4 row above and changes nothing in it. It is **not** a remediation increment. Z0's instruction: open one only if an actual isolation failure is shown.
+
+**What Z0 observed, as root, after the WSL restart at 2026-12-26 23:52:22Z:** root's user manager (enabled by lingering) has `podman.service` and `podman.socket` enabled. No user timers.
+
+**What Claude observed, unprivileged (uid 1000, read-only, no connection attempted), 2026-12-26 23:54–00:03Z:**
+- `/run/user/0` is `drwx------ root root`.
+- `stat /run/user/0/podman/podman.sock` fails with `Permission denied`, so the socket can't even be named from an agent context.
+- TCP listeners: only `127.0.0.53:53`, `10.255.255.254:53` (DNS) and `127.0.0.1:11434` (Ollama). Nothing on `2375`, `2376` or `18789`. There is still no `/var/run/docker.sock`.
+
+**Assessment.** This is a new privileged endpoint: root's rootless-style Podman API, socket-activated. It belongs in W4's endpoint inventory, but no isolation failure is shown. The path is behind a mode-700 root directory, and it exposes no TCP listener. The W4 connection probe (C-10: a complete listener inventory, systemd `ListenStream` included) must list `podman.socket` in root's user manager. It must also confirm the socket's `ListenStream` is the default `%t/podman/podman.sock` and not a TCP address. Inspecting that needs root. Until then W4's inventory for this unit is **INCOMPLETE**, as C-10 requires, and not failed.
+
+**Note on F1.** OpenClaw is absent from root's enabled, linked and masked unit lists. Root lingering stays enabled (Z0's decision). That is why root's user manager still starts these units at boot.

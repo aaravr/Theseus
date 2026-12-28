@@ -1,0 +1,15 @@
+You are Codex, the independent reviewer for the 008 remediation scope. This is a BOUNDED CONFIRMATION authorised by Z0 (ADR 0009 decision 7), not a design review and not a repair round. Read OPERATING.md for format; Z0's overrides take precedence.
+
+STATIC REVIEW ONLY: read-only sandbox; read-only commands only (cat, sed, grep, git show/diff/log). No execution of any repository file, tests, builds or network. Edit nothing, commit nothing, change no status. Your final message is the confirmation itself; the coordinator commits it verbatim as docs/reviews/008-vobligations-confirmation-codex.md.
+
+Z0's disposition (ADR 0009 decision 7, docs/decisions/0009-bring-up-and-v-disposition.md): remove the qualified state, eliminate circular dependencies, separate mechanism qualification from individual run evidence, adopt the required corrections of your round-2 review docs/reviews/008-vobligations-round2-codex.md (BLOCKING 1-3), preserve traceability, and confirm the integrated specification implements those corrections without weakening any acceptance condition.
+
+Under review: git diff 6723909..9edca92 -- docs/increments/008-decomposition.md, read in the context of the whole file.
+
+Answer only these:
+1. For each of your round-2 BLOCKING 1, 2 and 3, does the integrated text implement its "Required change"? State IMPLEMENTED, PARTLY IMPLEMENTED or NOT IMPLEMENTED with file:line evidence, naming any element of the required change that is missing.
+2. Is any qualified/intermediate credit state, or any circular dependency between V closure and the combined run or later components, still present?
+3. Is any acceptance condition weakened compared with f62da5b and ADR 0008: the three-step 0A.R completion, W2/W5 INCOMPLETE, DZ limits, plan section 9 W5 exception, component budgets, order, roles, containment, the section 6 destinations of every R1, R2 and DR finding, and the round-2 FAITHFUL items? Name each weakening.
+4. Is traceability preserved (superseded originals marked, not deleted; sources cited)?
+
+Do not raise new design findings outside these questions. Output: a short summary, a table for item 1, then items 2-4, then `VERDICT: CONFIRMED` or `VERDICT: NOT CONFIRMED` on the last line, listing the exact elements that prevent confirmation.

@@ -1,0 +1,15 @@
+You are Codex, the independent reviewer (ADR 0002). Claude wrote docs/verification/bring-up/vsock-verification-proposal.md under ADR 0009 (bounded, uncredited bring-up). Z0 asked for it to be narrowly scoped and independently reviewed before Z0 decides separately whether it may run.
+
+STATIC REVIEW ONLY: you run in a read-only sandbox. Use read-only commands only (cat, sed, grep, git show/log). Execute nothing: no Python, PowerShell, Hyper-V, network, tests or builds. Edit nothing, commit nothing, change no status. Your final message is the review itself; it is committed verbatim as docs/reviews/vsock-proposal-codex.md.
+
+Context to read: the proposal; docs/verification/bring-up/iteration-1-observations.md (finding I1-F1, relayed results, not verbatim); docs/verification/bring-up/iteration-1.md; docs/decisions/0009-bring-up-and-v-disposition.md; docs/increments/008-decomposition.md section 4.
+
+Z0's requirements: successful socket creation is not proof of host connectivity; the proposal must include positive and negative controls in an appropriate disposable test environment; the sealed parent must stay unchanged; execution needs separate approval; no scope expansion.
+
+Required:
+1. Technical correctness: AF_VSOCK over hv_sock on an Ubuntu 22.04 (kernel 5.15) Hyper-V Gen2 guest; the port-to-service-ID mapping; GuestCommunicationServices registration; Python >= 3.12 AF_HYPERV on Windows (bind address form, HV_PROTOCOL_RAW); connect_ex semantics with a timeout. Flag anything that would not work as written.
+2. Validity: do steps 1-4 discriminate between "S can reach a host listener" and "S cannot", and could any outcome be a false negative (for example a listener bound to the wrong VM ID, S not running when the listener is bound, a timeout too short, the wrong VM ID source)? Is the positive control adequate?
+3. Safety and scope: is the host change minimal, bounded to one VM, and fully reversed? Does anything expose the production host, WSL or other VMs, or touch the sealed parent? Any simpler design with equal validity?
+4. Narrowness: no new architecture; the proposal stays a bounded, uncredited bring-up step.
+
+Output: summary, then findings as BLOCKING, SHOULD-FIX and NIT, each with evidence (file:line) and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO approves the document only; execution stays Z0's separate decision.

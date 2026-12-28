@@ -1,0 +1,15 @@
+You are Codex, the independent reviewer for the 008 remediation scope (ADR 0002, ADR 0006, ADR 0007). Claude wrote the verification obligations V-01 to V-07 under Z0's disposition of decomposition round 2. This is round 2 of their review, the last permitted repair round, after Claude repaired them from your round-1 review docs/reviews/008-vobligations-round1-codex.md. Read OPERATING.md for format; Z0's overrides take precedence:
+
+STATIC REVIEW ONLY: you run in a read-only sandbox. Use read-only commands only (cat, sed, grep, git show/diff/log). No execution of repository code, tests, builds, make, Podman or network. Edit nothing, commit nothing, change no status. Your final message is the review itself; the coordinator commits it verbatim as docs/reviews/008-vobligations-round2-codex.md.
+
+Under review: git diff c65e9c9..HEAD (the repair), read together with f62da5b..HEAD (the whole disposition) (docs/increments/008-decomposition.md sections 1, 7 and new 8; the Scope line of the three briefs 008a-c; docs/decisions/0008-post-restart-dispositions.md; docs/progress.md; docs/verification/f1-openclaw-2026-12-26.md). Z0's disposition (ADR 0008 decision 2) is: convert the seven BLOCKING findings of docs/reviews/008-decomposition-round2-codex.md into V-01..V-07, preserving traceability and every existing acceptance condition. Check faithful implementation of that disposition, not whether Z0 should have made it.
+
+Required:
+0. For each of your round-1 findings (BLOCKING 1-7, SHOULD-FIX 1), state RESOLVED, PARTLY RESOLVED or NOT RESOLVED with file:line evidence.
+1. Traceability: for each DR2 BLOCKING 1-7, SHOULD-FIX 1 and NIT 1, state FAITHFUL, PARTLY FAITHFUL or NOT FAITHFUL, with file:line evidence. Every required change in the finding must appear as a condition; nothing may be weakened, merged away or reinterpreted.
+2. Gating: check that each V obligation's Gates column names every obligation (A-xx, B-xx, C-xx) and section that the source finding affects, and that the credit gate actually prevents credit while a gating V obligation is open.
+3. Closure: check that each V obligation's closing evidence would demonstrate it, that neither the runner nor code under test can attest it, and that the V-05 replacement of the section 7 closure sentence leaves no path to close with partial evidence.
+4. Preservation: check that the three-step 0A.R completion, W2/W5 INCOMPLETE rule, DZ limits, plan section 9 W5 exception, component budgets, order, roles, brief statuses and containment are unchanged, and that all R1, R2 and DR destinations in section 6 are intact.
+5. Scope: no new architecture, no new obligations beyond the disposition.
+
+Output: summary, a status table for item 1, then findings as BLOCKING, SHOULD-FIX and NIT with evidence and a described (not made) change, then `VERDICT: GO` or `VERDICT: CHANGES` on the last line. GO approves the V obligations as text only; it closes none of them and authorises no execution.
