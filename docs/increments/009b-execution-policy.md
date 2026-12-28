@@ -1,15 +1,18 @@
 ---
-status: blocked
+status: proposed
 coder:
 reviewer:
-round: 2
+round: 3
 ---
 # 009b · Deterministic execution policy (uncredited)
 
 **Authority and roles:**
 - **Authority:** Z0's decisions of 2026-12-28.
 - **Roles:** Claude writes this brief and the implementation. Codex reviews both, independently, in fresh read-only sessions.
-- **Review history:** round 1 was CHANGES from both reviews (`docs/reviews/009b-brief-round1-codex-*.md`). This is the single approved repair. A second CHANGES escalates to Z0.
+- **Review history:**
+  - Round 1: CHANGES from both reviews (`docs/reviews/009b-brief-round1-codex-*.md`).
+  - Round 2, the single approved repair: craftsmanship GO, correctness CHANGES (`docs/reviews/009b-brief-round2-codex-*.md`). Escalated to Z0; the original repair budget is exhausted.
+  - Round 3 (this revision) is an **owner-authorised exception** by Z0 on 2026-12-28. It is limited to correctness B1, S1–S3 and N1 and craftsmanship S1, S2 and N1 from round 2. It gets one fresh read-only Codex correctness confirmation, which also confirms that these changes stay within the scope of the round-2 craftsmanship GO. No further brief repair is authorised: a CHANGES escalates to Z0.
 
 **Provenance:**
 - **Branch:** `feature/009b-execution-policy`, created from the approved ledger at fb781b7.
@@ -37,13 +40,13 @@ It **never chooses a provider** (that is 009c).
 
 - **Ring:** domain. The policy uses no I/O, time, randomness, git, subprocess, network, environment or LLM. Risk class: **standard**.
 - **Production imports** may come only from `__future__`, `dataclasses`, `enum`, `typing`, `collections.abc` and `drafts.assurance.ledger.ledger`. The ledger's public names are used read-only.
-- **Test imports** may additionally come from `pytest`, `ast`, `pathlib` and `drafts.assurance.policy.policy`.
+- **Test imports** may additionally come from `pytest`, `ast`, `pathlib`, `datetime` (for the aware UTC `last_at` of ledger projections) and `drafts.assurance.policy.policy`.
 - **Never import** `drafts/assurance/routing/` (009c). 009b and 009c never import each other.
 - **Location:** `drafts/assurance/policy/policy.py`, with tests in `drafts/assurance/policy/tests/test_policy.py`.
 
 ## Inputs
 
-1. **`facts: ledger.Facts`**, the exact type at fb781b7, as produced by `ledger.fold` or `ledger.apply`. The policy reads only these fields:
+1. **`facts: ledger.Facts`**, the exact type at fb781b7, as produced by `ledger.fold` or `ledger.apply`. The policy never calls `fold`, `append`, `apply` or the codec, so it relies on no unresolved ledger behaviour. It reads only these fields:
    - `started`;
    - `next_assignment`;
    - `open_assignment`;
@@ -52,13 +55,13 @@ It **never chooses a provider** (that is 009c).
    - `verdicts`, as `VerdictFact.step` and `.verdict`.
 
    It doesn't re-validate the ledger's structural rules. The ledger's strings are compared only inside the policy rules that use them. A ledger role is converted to the `Role` enum in one place.
-2. **`controls: tuple[object, ...]`**, in the order Z0 issued them. The valid controls are three frozen dataclasses:
+2. **`controls: tuple[object, ...]`**, in the order Z0 issued them. The valid controls are exactly three frozen dataclasses, matched by exact class (`type(c) is PauseRequested`, and so on). A subclass is an `unknown_control`:
    - `PauseRequested()`;
    - `Resumed()`;
    - `FailoverGrant(count: int)`.
 
    Anything else is rejected (see below). Authenticating the source of a control is an application concern.
-3. **`config: PolicyConfig(attempt_bound: int, failover_bound: int)`**, written A and F. Each must be an `int` (not a `bool`) in 1–100. `__post_init__` raises `ValueError` otherwise.
+3. **`config: PolicyConfig(attempt_bound: int, failover_bound: int)`**, a frozen dataclass; A and F name its fields. Each must satisfy `type(value) is int` and lie in 1–100. `__post_init__` raises `ValueError` otherwise, so `bool` and other `int` subclasses are refused.
 
 **Constants:**
 - `REPAIR_LIMIT = 2` comes from OPERATING.md and isn't configurable.
@@ -72,10 +75,10 @@ It **never chooses a provider** (that is 009c).
 
 | Reason | When |
 |---|---|
-| `unknown_control` | The object isn't one of the three control types |
+| `unknown_control` | The object's exact class isn't one of the three control classes |
 | `already_paused` | A `PauseRequested` while paused |
 | `not_paused` | A `Resumed` while not paused |
-| `invalid_grant` | A `FailoverGrant.count` that isn't an `int` (and not a `bool`), or isn't in 1–F |
+| `invalid_grant` | A `FailoverGrant.count` for which `type(count) is int` fails, or that isn't in 1–F |
 
 **`Evaluation` fields.** Otherwise `evaluate` returns `Evaluation`, a frozen dataclass. In the definitions below, an outcome's role is the `role` of the `StepFact` whose `assignments` contains its assignment.
 
@@ -137,18 +140,16 @@ It **never chooses a provider** (that is 009c).
 
 ## Craftsmanship (baseline §§1–5)
 
-- **The table is the behavioural specification.** `decide` keeps the precedence explicit by delegating to a few cohesive helpers within the §5 limits:
-  - one helper for the hold or terminal conditions;
-  - one helper for choosing the launch.
-
-  There is no table interpreter, registry or per-row function.
+- **The table is the behavioural specification.** `decide` keeps the precedence explicit. It may keep the leading guards (rows 1 and 2) itself and delegate the remaining hold and terminal conditions and the launch choice to cohesive helpers, each within the §5 limits. No helper count is prescribed. There is no table interpreter, registry or per-row function.
 - **Counting** may share one outcome classification and one assignment-to-step association. Don't repeat the rule.
 - **Typing is strict.** There is no `Any`, and no port, because there is no I/O.
 
-## Acceptance tests (written first; static review only; no agent runs them)
+## Acceptance tests P1–P12 (written first; static review only; no agent runs them)
 
 **Fixtures:**
-- Tests build `ledger.Facts` literals directly. A small helper may assemble steps, outcomes and verdicts from literal histories. Expected values are literals.
+- Tests build `ledger.Facts` literals directly and never call `ledger.fold`, `append`, `apply` or the codec. A small helper may assemble the literals from a literal history. Expected values are literals.
+- **Ledger projections** are the default fixture. Each is a state `ledger.apply` could reach from `EMPTY` through a valid history, field for field. A started projection carries an `increment`, a `config_digest` and an aware UTC `last_at` (`datetime(..., tzinfo=timezone.utc)`). The fields the policy reads keep their ledger relationships: `next_assignment` is one more than the highest assignment (1 if none); `open_assignment` matches the last step's unclosed assignment; each closed assignment has its outcome; each completed reviewer step has its verdict. Unread fields (`current_step`, `coders`, providers) take values consistent with that history.
+- **Synthetic boundary states** are deliberately constructed states no practical history reaches. Only P9 uses them. Each is built by a separately named helper or variable marked `synthetic`, starts from a ledger projection, and overrides only `next_assignment`, without materialising the preceding history. A synthetic state is never used to show ordinary behaviour.
 - The default config is A = 2, F = 3. Tests that need it use another F.
 
 | Test | Positive control | Denial |
@@ -158,11 +159,11 @@ It **never chooses a provider** (that is 009c).
 | P3 attempts | One `timeout` → `Launch(coder,1)`; step 1 with one `timeout` then `ok`, then reviewer `GO` → `Done()`; after step 1 holds one attempt, step 2 has `attempts_in_step=0` and `max_step_attempts=1` | Two `timeout`/`crash` in one step → `Blocked(attempt_exhausted)`, and with A=1 the first does it; step 1 with two timeouts followed by reviewer step 2 `GO` → `Blocked(attempt_exhausted)`, not `Done` |
 | P4 failover | `quota` → `Launch(same role, same step)` with `failover_used=1`, repair and attempts unchanged; after 3 failovers, `FailoverGrant(1)` → `Launch`, and the 4th → `Wait(failover_exhausted)`; cumulative `FailoverGrant(1)`, `FailoverGrant(1)` over 4 failovers → `Launch`; with F=5, `FailoverGrant(5)` is valid | 3 failovers with no grant → `Wait(failover_exhausted)`; adding pause then resume doesn't release it |
 | P5 pause | `PauseRequested` → `Wait(z0_pause)` for `EMPTY`, started with no steps, outcome pending, `Done`, `Blocked` and failover exhausted; after `Resumed`, each returns its exact unpaused decision | A pause leaves every count unchanged |
-| P6 controls | `(PauseRequested(), Resumed(), PauseRequested())` is valid and paused | Each is rejected with `Rejected(reason, index)` from both `evaluate` and `decide`: `(Resumed(),)` → `not_paused, 0`; `(PauseRequested(), PauseRequested())` → `already_paused, 1`; `(FailoverGrant(0),)`, `(FailoverGrant(4),)`, `(FailoverGrant(True),)`, `(FailoverGrant(1.0),)` → `invalid_grant, 0`; `(object(),)` → `unknown_control, 0`; `(PauseRequested(), Resumed(), Resumed(), object())` → `not_paused, 2`, the first error |
-| P7 overlap | An open assignment after failover exhaustion → `Wait(outcome_pending)`; an open assignment after repair exhaustion → `Blocked(repair_exhausted)`; a final reviewer `GO` after failover exhaustion → `Done()`; the same failover-exhausted history with a grant and no open assignment → an exact `Launch` | Paused over each of these → `Wait(z0_pause)`, and resumed → the same results |
+| P6 controls | `(PauseRequested(), Resumed(), PauseRequested())` is valid and paused | Each is rejected with `Rejected(reason, index)` from both `evaluate` and `decide`: `(Resumed(),)` → `not_paused, 0`; `(PauseRequested(), PauseRequested())` → `already_paused, 1`; `(FailoverGrant(0),)`, `(FailoverGrant(4),)`, `(FailoverGrant(True),)`, `(FailoverGrant(1.0),)` and a grant whose count is an instance of a test-local `int` subclass → `invalid_grant, 0`; `(object(),)` and an instance of a test-local subclass of `PauseRequested` → `unknown_control, 0`; `(PauseRequested(), Resumed(), Resumed(), object())` → `not_paused, 2`, the first error |
+| P7 overlap | Coder step 1 with three `quota` outcomes: with a fourth, open assignment → `Wait(outcome_pending)`; without it and with `FailoverGrant(1)` → `Launch(coder, 1)`. An open assignment after repair exhaustion → `Blocked(repair_exhausted)`. A final reviewer `GO` after three failovers → `Done()`, with and without `FailoverGrant(1)` | Paused over each of these → `Wait(z0_pause)`, and resumed → the same results |
 | P8 counts | For each role and outcome (reviewer `ok` split into `GO` and `CHANGES`), from comparable before and after facts in the same step: the exact deltas to `repair_used`, `failover_used` and `attempts_in_step` | No outcome changes two counts. Repair and failover counts survive a step change, a provider change, and pause then resume |
-| P9 capacity | `next_assignment = 2147483647` with a completed coder step → `Launch(reviewer, last+1)` | `next_assignment = 2147483648` → `Blocked(capacity_exhausted)` |
-| P10 config | `PolicyConfig(1,1)` and `PolicyConfig(100,100)` are accepted | `0`, `101`, `True` and `2.0` for either field raise `ValueError` |
+| P9 capacity (synthetic) | A synthetic state with `next_assignment = 2147483647` and a completed coder step → `Launch(reviewer, last+1)` | The same with `next_assignment = 2147483648` → `Blocked(capacity_exhausted)` |
+| P10 config | `PolicyConfig(1,1)` and `PolicyConfig(100,100)` are accepted; assigning to a field afterwards raises `dataclasses.FrozenInstanceError` | `0`, `101`, `True`, `2.0` and an instance of a test-local `int` subclass, for either field, raise `ValueError` |
 | P11 imports | An AST probe over the non-empty `drafts/assurance/policy/*.py` finds only allowlisted imports, and accepts the fixture `import dataclasses` | It flags `import subprocess`, `import os`, `from drafts.assurance.routing import x`, `import anthropic`, `from theseus import coordinator` and `__import__("os")` |
 | P12 determinism | `evaluate` and `decide` each give the same literal result twice; the inputs equal independently built snapshots afterwards; renaming every provider in a history leaves the decision unchanged | Changing one outcome from `ok` to `timeout` changes the decision to the literal retry `Launch` |
 
@@ -177,16 +178,16 @@ It **never chooses a provider** (that is 009c).
 
 **Review materials:** each review gets only:
 - this brief;
-- the approval record;
+- the approval record, which names the approved brief commit and quotes verbatim the brief reviews' GOs and Z0's escalation disposition (round 2 craftsmanship GO, Z0's owner-authorised exception, round 3 correctness confirmation), in a section kept separate from the later code-review GOs;
 - the baseline;
 - the **candidate interval**, from the approved brief commit to the last implementation commit;
 - `git log --reverse --name-status` for that interval, which shows the commit order.
 
-**Code review:** fresh read-only Codex sessions, one for **correctness** and one for **craftsmanship**. At most two rounds, with one repair. A second CHANGES escalates to Z0.
+**Code review of P1–P12 and the policy:** fresh read-only Codex sessions, one for **correctness** and one for **craftsmanship**. Both are required acceptance dimensions. At most two rounds, with one repair. A second CHANGES escalates to Z0.
 
-**`done` means statically accepted, with execution deferred.** All of these must hold:
+**`done` means statically accepted only.** All of these must hold:
 1. The tests were committed before the code, as the log shows.
 2. The interval touches only `drafts/assurance/policy/` and this brief's front matter.
-3. Both reviews return GO with no blocking finding. Each GO is recorded verbatim in `docs/reviews/`, and any exception is independently approved.
-4. No agent pushed, opened a PR or published anything.
+3. Both code reviews return GO with no blocking finding. Each GO is recorded verbatim in `docs/reviews/`, and any exception is independently approved.
+4. The standing rules held throughout.
 5. Executable verification and assurance admission are recorded as pending.
