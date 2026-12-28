@@ -42,9 +42,25 @@ The brief-phase latency wasn't captured for R1 and R2. R3 took about 2 minutes.
 |---|---|---|
 | 1 | Z0 | The owner-authorised brief exception after the R2 correctness CHANGES escalation |
 | 2 | Z0 | Authorised the pushes |
-| 3 | Operator | The first R1 code-review launch stalled for about 45 minutes, waiting on stdin, and produced no review. The operator stopped it and relaunched the same prompts with stdin closed. This is not counted as a review cycle; the logs are kept in evidence. |
+| 3 | Operator | The first R1 code-review launch hung (see below). The operator diagnosed it, stopped it and relaunched the same prompts with stdin closed. |
 
-No Z0 intervention was needed during the code reviews.
+## Operational failure OF-001: review-launch hang (Z0, 2026-12-28)
+
+| Measure | Value |
+|---|---|
+| Launched | about 21:46Z (both R1 code reviews, in parallel) |
+| Detected and stopped | 22:30Z, about 45 minutes later, after Z0 asked for status ("whats up") and the operator inspected the process |
+| Cause | `codex exec` was run in the background with stdin still attached. Each session printed "Reading additional input from stdin..." and waited indefinitely. Neither produced any review content. |
+| Remedy | Relaunched at 22:30:26Z with `< /dev/null`. All later Codex sessions use it. |
+| Counts as a completed review cycle | **No** |
+| Counts toward elapsed time | **Yes**: about 45 minutes added to the code phase |
+| Counts as an operational failure | **Yes** (OF-001) |
+| Counts as intervention | **Yes**: one operator intervention (diagnosis and relaunch), prompted by a Z0 status question |
+| Evidence | `~/theseus-evidence/codex-logs/codex-009b-code-r1/aborted-stdin/` (the logs of both stalled sessions) |
+
+**Code-phase elapsed time, including OF-001:** about 21:46Z to 22:41Z, roughly 55 minutes. About 10 minutes of that was productive review and repair time.
+
+Z0's status question prompted the detection of OF-001. No Z0 decision was needed during the code reviews.
 
 ## Status
 
