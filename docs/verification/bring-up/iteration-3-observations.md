@@ -87,3 +87,29 @@ Owner executed Step 3 guarded host seal and supplied output 18:10 GMT. D2=441474
 | I3-F1 | **Still open.** The seal came 2 minutes after Claude's event 62. Event 63 doesn't say whether step 1's output was pasted, or whether the two pre-seal checks were run. They can still be recorded: the NIC count and integration services haven't changed |
 
 **Next:** step 4. Two fresh children of D2, `a` then `b`. Each must show `/run/p` = `901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f`, the identity hashes from §3, and D2 unchanged after the child is discarded.
+
+## 7. Step 4, restore a (appended 2026-12-28)
+
+Relay: event 65, `iter3-codot-restore-a-20261228`, 2026-12-28T18:15:06.546351+00:00, context SHA-256 `ea3bb52dfa1e52836c9142fbb0f609ae5af35ecd6915cde5c73b9f70f0a40535`. Host: Z0's report. Guest: Codot operated and read it.
+
+````text
+Restore A: owner reported guarded host boot complete (host command preflight: Off, no disk, child3-a absent, D2 read-only/hash match, zero NIC/integrations/snapshots, disabled checkpoints; child parent exact D2; only child attached). Guest checks Codot operated/read at 18:13–18:15 GMT. lo only, IPv4 route none, IPv6 ::1 dev lo proto kernel metric 256 pref medium. ss TCP LISTEN 127.0.0.53%lo:53 backlog4096 and UDP UNCONN same, systemd-resolve PID578 fd14/13 only. findmnt types sysfs proc devtmpfs devpts tmpfs ext4 securityfs cgroup2 pstore efivarfs bpf autofs hugetlbfs debugfs mqueue tracefs configfs fusectl ramfs vfat binfmt_misc; no 9p/cifs/nfs/virtiofs/drvfs. All 4 hashes equal step2 event61: package 901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f; passwd f292281f9fe50d01d0d55dcb3511f8c656ebe9b6afcf6b33686d7de274324ff9; group 03029f87f9a693d06c2255a6608e64b06916a7c67ccc77e56a9f3175bb36b479; sudoers 5ae1d5673f987e403c3d08a209798e737169f5f89286862963b6b28d09fb619c. cloud-init no packages found; snapd and unattended-upgrades un <none>; both .ssh paths absent. id tester uid/gid 1001, groups 1001 only; sudo -l -U tester: User tester is not allowed to run sudo. grep vsock /proc/modules empty, /dev/vsock No such file or directory (passive only). poweroff performed, VMConnect Status Off. Guest checks match; awaiting owner NEXT, host detach/discard A and confirm D2 hash before B. Procedural deviation: Codot operation/observation, no formal V credit; F1 remains OPEN. No active probe or new scope.
+````
+
+| Check | Expected | Result |
+|---|---|---|
+| Host guards | Off, no disk, no `child3-a`, D2 read-only and its hash matches, 0 NIC, no integration service, 0 snapshots, parent = D2, only the child attached | **Pass** (R) |
+| Network | `lo` only; no IPv4 route; IPv6 only `::1` on `lo` | **Pass** (R) |
+| Listeners | Only `systemd-resolve` on `127.0.0.53` (I1-F4, accepted) | **Pass** (R). PID 578, where iteration 2 had 610 (I: expected, because a PID changes from boot to boot) |
+| Filesystems | No 9p, cifs, nfs, virtiofs or drvfs | **Pass** (R). Every type listed is local or a pseudo-filesystem |
+| Package inventory | `/run/p` = `901a82a8…2bd6e3f` | **Pass** (R): equal |
+| Identity files | Equal to step 2 | **Pass** (R): all three equal |
+| Purged packages | None `ii` | **Pass** (R): `cloud-init` not found; `snapd` and `unattended-upgrades` `un` |
+| `.ssh` | Both absent | **Pass** (R) |
+| `tester` | No sudo group; not allowed to run sudo | **Pass** (R): uid/gid 1001, group 1001 only; "not allowed to run sudo" |
+| VSOCK, passive | Recorded only | No module loaded, no `/dev/vsock` (R). **I1-F1 stays OPEN**: a passive view can't close it |
+| After discard | `system-2.vhdx` = D2 | **Not yet reported.** It's checked when the child is detached and discarded, after `NEXT` |
+
+**I3-F1, update:** the host guards now show 0 NICs, no enabled integration service and no snapshots, on the configuration that boots D2. The only step 1 check still unrecorded is **the copy's hash before the purge = D1**. That check can't be redone. Unless step 1's output turns up, it stays a disclosed gap.
+
+**Restore a matches step 2 in every reported check** (R). Whether to type `NEXT` is Z0's decision.
