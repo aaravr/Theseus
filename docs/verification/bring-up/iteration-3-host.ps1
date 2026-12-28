@@ -5,8 +5,8 @@
 # How to use: open ONE elevated PowerShell window, paste this whole file, press Enter.
 #   - It runs one phase at a time. When the guest has work to do, it opens the VM console and waits for the VM to power off.
 #   - Any failed check prints "STOP: ..." with the current state, and the block ends. Nothing is deleted or forced off after a failure.
-#   - It asks for two words only: SEAL after the purge (Z0's decision that step 2 passed), then RESTORE to run the
-#     two restores now (anything else stops safely, with D2 sealed).
+#   - It asks for three words only: SEAL after the purge (Z0's decision that step 2 passed); RESTORE to run the restores
+#     now (anything else stops safely, with D2 sealed); NEXT after restore a (Z0's decision that its checks matched).
 #   - Ctrl+C stops it at any point. Then read the log and the recovery notes in iteration-3.md.
 #   - Log: F:\theseus-vm\bringup\iteration-3-host-<time>.log (next to the VM storage, on F:).
 
@@ -106,6 +106,10 @@ try {
         Remove-Item -Path $c                                                                        # discard the child
         Check "child3-$x removed" (-not (Test-Path $c)) (Test-Path $c)
         $h = Hash $n; Check 'new disk hash still = D2' ($h -eq $D2) $h
+        if ($x -eq 'a') {                   # gate: restore b starts only after Z0 confirms restore a's guest checks matched
+            $ans = Read-Host 'Z0: did every restore-a guest check match? Type NEXT to run restore b; anything else stops (D2 stays sealed)'
+            if ($ans -cne 'NEXT') { $phase = 'final'; Log "Stopped after restore a (answer '$ans'). D2 = $D2 stays sealed. Restore b later with iteration-3.md step 4."; return }
+        }
     }
 
     # ---- Final ----

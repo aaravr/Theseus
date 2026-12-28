@@ -124,9 +124,10 @@ Z0 asked for one guarded host block, so that it is ready when Z0 is available. I
 - a log file on F:;
 - a state report on any failure.
 
-It never deletes anything or forces the VM off after a failure. It never writes `system.vhdx`. It asks Z0 for two words only:
+It never deletes anything or forces the VM off after a failure. It never writes `system.vhdx`. It asks Z0 for three words only:
 - `SEAL`, after the purge: Z0's decision that step 2 passed;
 - `RESTORE`, to run both restores now. Any other answer stops safely, with D2 sealed.
+- `NEXT`, after restore a: Z0's decision that its guest checks matched. Added on Codot's point (mailbox event 50): poweroff alone never moves the run on past a stop gate.
 
 **Not machine-checked:** the block has not been parsed or run by PowerShell in this session. WSL interop is disabled, and Z0 said not to execute it.
 
