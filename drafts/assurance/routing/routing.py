@@ -212,6 +212,7 @@ def _apply(
     entry: _Control,
     starts: dict[str, datetime],
     quarantined: set[str],
+    cooldown: timedelta,
 ) -> RejectReason | None:
     """Check the control-specific rule before changing local replay state."""
     provider = entry.provider
