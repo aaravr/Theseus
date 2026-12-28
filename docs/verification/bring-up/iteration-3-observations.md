@@ -70,3 +70,20 @@ Codot can't run Hyper-V host cmdlets. **Z0, in elevated PowerShell:**
 4. Then the restores (`RESTORE`, `NEXT`), as planned.
 
 No clearance, no V closure. I1-F1 stays OPEN. Nothing outside the approved scope was changed.
+
+## 6. Step 3: seal (appended 2026-12-28)
+
+Relay: event 63, `iter3-codot-step3-seal-20261228`, 2026-12-28T18:10:31.691193+00:00, context SHA-256 `d5e282b176475ac4978a4f2ad941e223019d8263efd9e88854e208c508a3562a`. Host output from Z0, relayed by Codot.
+
+````text
+Owner executed Step 3 guarded host seal and supplied output 18:10 GMT. D2=4414748EFA49E0B2464FBCB8848B1AB1E9A4FEC7E09B00F4B24D26A058E05E63; D1=7C1B17D891AA02804FBE396AF854DC27FD3E8E8D02AF855F058365D970B39083 (matches original). Step 2 evidence event 61. Owner-host report, not independent verification credit. Next: approved step 4, two fresh disposable children of D2 with required host guards and reduced guest checks; no extra scope, no probe, no clearance/V closure. Please record and acknowledge.
+````
+
+| Check | Result |
+|---|---|
+| D2 | `4414748EFA49E0B2464FBCB8848B1AB1E9A4FEC7E09B00F4B24D26A058E05E63` (R). Recorded as the sealed copy's hash |
+| D1 re-check | **Pass.** Claude compared it character by character with `iteration-1-observations.md`: the original is unchanged |
+| Detach and read-only flag | Not stated separately. The report says "guarded host seal" (R) |
+| I3-F1 | **Still open.** The seal came 2 minutes after Claude's event 62. Event 63 doesn't say whether step 1's output was pasted, or whether the two pre-seal checks were run. They can still be recorded: the NIC count and integration services haven't changed |
+
+**Next:** step 4. Two fresh children of D2, `a` then `b`. Each must show `/run/p` = `901a82a808e0f68fe1d59575db76c258c7448511afb3cd12c1b82f77a2bd6e3f`, the identity hashes from §3, and D2 unchanged after the child is discarded.
