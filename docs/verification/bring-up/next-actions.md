@@ -43,3 +43,9 @@ Everything referenced here is committed and pushed. It is in draft PRs #8 (`feat
 - Containment rules and repair budgets are unchanged. No reseal, purge, removal or driver ban has been made.
 - **Z0 decision, 2026-12-27:** option (a). I1-F1 is kept as an explicitly open VSOCK risk; no round 3; the probe is not executed. Iteration 2 proceeds as written: one disposable child, one session, and installation, provisioning and iteration 1 are not repeated. After it, only the remediation that is needed is recommended, and any justified changes are made in a **single** reseal. Coordination with Codot goes through the mailbox, without duplicate analyses.
 - **2026-12-28:** the seven commits were pushed (5ebc0e5..2342c66) and PR #9's description was updated (still a draft). **Iteration 2 is done** (Z0): it is recorded verbatim in `iteration-2-observations.md`, with no evidence missing. Section E gives: accept I1-F4; purge 3 packages (I1-F2); remove the empty `.ssh` directories (I1-F3); I1-F1 stays open. **`reseal-proposal.md` is waiting for Z0's approval**; nothing has been executed.
+
+## Update 2026-12-28 evening (append-only)
+
+- **Iteration 3 is done** (mailbox events 60–69): purge, seal (D2 `4414748E…58E05E63`), two restores and cleanup. D1 is unchanged. It's recorded in `iteration-3-observations.md`, which includes the exit assessment in §10.
+- Criteria 1–2 are met for D2. Criterion 3 waits on Z0's decision on I3-F1, I3-F2 and I3-F3. I1-F1 stays OPEN.
+- Next: Z0 decides; then, if Z0 approves, a brief for the bounded rehearsal and its probe, with a read-only Codex review. The commits are local; pushing them needs Z0.

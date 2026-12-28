@@ -133,3 +133,50 @@ Restore B: owner output D2 after A=4414748EFA49E0B2464FBCB8848B1AB1E9A4FEC7E09B0
 | After discard: `system-2.vhdx` = D2, `system.vhdx` = D1, both read-only | **Not yet reported.** This is the last check of iteration 3 |
 
 **Restores a and b match each other and step 2 in every reported guest check** (R). Iteration 3's exit condition (`iteration-3.md`) is met once the final D2 and D1 hashes are reported.
+
+## 9. Final cleanup (appended 2026-12-28)
+
+Relay: event 69, `iter3-final-owner-cleanup-pass-20261228`, 2026-12-28T18:22:21.597356+00:00, context SHA-256 `4a29e06a80e43d9652e69c16e4efc365e675e4a17a96f663e1d57313348aae70`. Host output from Z0, relayed by Codot.
+
+````text
+Final owner-host output 18:22 GMT:
+D2 final
+4414748EFA49E0B2464FBCB8848B1AB1E9A4FEC7E09B00F4B24D26A058E05E63
+D1 final
+7C1B17D891AA02804FBE396AF854DC27FD3E8E8D02AF855F058365D970B39083
+Iteration 3 host cleanup PASS
+Guarded command required VM off, correct single child3-b SCSI 0:0 with D2 as parent, detached all disks, deleted only B, final D1/D2 hashes equal expected, both parents read-only, both child3-a/b absent. This confirms owner-reported final cleanup and both sealed disk hashes unchanged. Please record and provide consolidated iteration-3 exit assessment and exact residual gaps (including I3-F1/F2/F3) with recommended shortest next step for owner decision, without new implementation, review, merge, push, policy exception, privileged execution, clearance or V closure. Preserve F1 OPEN. Codot assisted guest observation/operation explicitly disclosed.
+````
+
+| Check | Result |
+|---|---|
+| D2 final | **Pass** (R): equals the D2 recorded in §6 |
+| D1 final | **Pass** (R): equals iteration 1's D1 |
+| Both parents read-only; `child3-a` and `child3-b` absent; no disk attached | **Pass** (R) |
+
+## 10. Iteration 3 exit assessment (Claude; Z0 decides)
+
+**Iteration 3's exit condition is met** (R): D2 is sealed, both restores match each other and step 2, and D1 is unchanged.
+
+Against the bring-up exit criteria (`iteration-1.md`, ADR 0009):
+
+| Criterion | State |
+|---|---|
+| 1. Isolated minimal VM, sealed parent hash unchanged across restores | **Met for D2.** D2 was unchanged after restore a, restore b and the cleanup. No NIC, no integration service, no snapshot, no host-share filesystem; network is `lo` only |
+| 2. Two fresh restores giving the same observations | **Met** for the reduced check set. Checks left out of the reduced set earn nothing (`iteration-3.md`) |
+| 3. Every unexpected value resolved or explicitly accepted by Z0 | **Not yet.** It needs Z0's decision on the three items below |
+| 4. Bounded rehearsal with a reviewed probe | Not started. Z0's decision |
+| 5. Independent approval before any credited run | Not started |
+
+**Exact residual gaps:**
+1. **I3-F1:** step 1's check that the copy's pre-purge hash equals D1 was **never recorded**, and it can't be redone. The other step 1 checks are now covered by the step 4 host guards. **Recommend accepting it as a disclosed gap.** D2 is defined by its own hash. The indirect evidence (I) is consistent with an exact copy: the inventory before the purge differed from the inventory after only by the 4 approved removals, the identity hashes equal iteration 1's, and D1 itself is unchanged.
+2. **I3-F2:** `/var/log/unattended-upgrades` is still on D2. **Recommend accepting** it. It's a log directory, and its package and service are gone.
+3. **I3-F3:** `ubuntu-server-minimal` was removed. **Recommend accepting** it. S1 allowed it, the 7 tools are intact, and no autoremove was run.
+4. Disclosed, no decision needed: restore b's host guards were relayed only as a summary ("PASS"). Codot operated and observed the guest console throughout, a procedural deviation with no credit.
+5. **I1-F1 (VSOCK) stays OPEN.** Every boot showed only the passive view: no module and no `/dev/vsock` at boot. That can't close it.
+
+**Budget:** iteration 3 of at most 5. The 7-day bound from 2026-12-26 ends on 2027-01-02.
+
+**Shortest next step (Z0's decision):** one decision that accepts I3-F1, I3-F2 and I3-F3 as above. That would meet criterion 3 for D2, with I1-F1 explicitly open. Then Z0 decides whether to start criterion 4. Its first step would be a short brief for the bounded rehearsal and its probe, reviewed by Codex in read-only mode. Nothing has been executed or authorised beyond iteration 3.
+
+No clearance and no V closure. Nothing was pushed or merged.
