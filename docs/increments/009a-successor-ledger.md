@@ -1,5 +1,5 @@
 ---
-status: todo
+status: coding
 coder: codex
 reviewer:
 round: 1
