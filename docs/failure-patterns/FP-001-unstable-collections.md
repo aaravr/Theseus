@@ -22,7 +22,9 @@ first_seen: 2026-12-28
 | Where | What could fail open | Finding | Remedy | Regression tests |
 |---|---|---|---|---|
 | Ledger `fold`, `append`, `verify_internal`, `verify_anchored` | Integrity verification: `fold(iter(log))` returned `EMPTY`, and a subclass could get one chain verified while a different one was decoded | 009a-successor security assessment M1 (`79e58b1`), rated material in `009a-successor-ledger-obligations.md` §3 (`9705064`) | 009a-R R1 (`222bb3b`, branch `feature/009a-ledger-remediation`), accepted at `0ee95d3` | X1 iterator exhaustion and X2 tuple subclass in `drafts/assurance/ledger/tests/test_ledger_remediation.py` (`83ea73f`) |
-| Routing `choose` (009c) | Author exclusion: an exhausted `coders` generator makes a former coder eligible as reviewer, which is self-review | 009c brief round 1: correctness S3 and craftsmanship S1 (`3e58338`) | Mandatory addendum A1 (`docs/increments/009c-acceptance-addendum.md`) | R12 in `drafts/assurance/routing/tests/test_routing.py` (pending implementation) |
+| Routing `choose` (009c) | Author exclusion: an exhausted `coders` generator makes a former coder eligible as reviewer, which is self-review | 009c brief round 1: correctness S3 and craftsmanship S1 (`3e58338`) | Mandatory addendum A1 (`docs/increments/009c-acceptance-addendum.md`), implemented in `bf96cab` (`routing.py:265-268`) and accepted in round 1 | R12 in `drafts/assurance/routing/tests/test_routing.py` (`782b8e8`, `:550-647`) |
+
+**Residual.** 009c's `config` is trusted as validated (RT-3, security N1). A `RoutingConfig` subclass, or one mutated with `object.__setattr__`, is outside A1's scope, so the composition root must build it only through the normal constructor.
 
 **Related constraint.** The ledger's open strict-typing obligation (009a-R craftsmanship S1) must not be "fixed" with `isinstance`, because that would reopen this pattern.
 

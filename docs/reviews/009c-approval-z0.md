@@ -24,7 +24,23 @@
 
 ## Code review GOs
 
-Pending.
+Candidate: `bf96cab` (tests `782b8e8`, code `bf96cab`, both by Codex). Round 1, three fresh Claude Goldfish, quoted verbatim:
+
+1. Correctness (`docs/reviews/009c-code-round1-claude-correctness.md`): "**BLOCKING:** none." … "VERDICT: GO"
+2. Security (`docs/reviews/009c-code-round1-claude-security.md`): "Author exclusion cannot be bypassed through `coders`, `history` or `role`." … "VERDICT: GO"
+3. Craftsmanship (`docs/reviews/009c-code-round1-claude-craftsmanship.md`): "**No unit exceeds a maximum, so no exception is required.**" … "VERDICT: GO"
+
+**009c is statically accepted** in all three required dimensions. No repair round was used.
+
+**Open, non-blocking obligations carried by routing:**
+
+| ID | Source | Obligation |
+|---|---|---|
+| RT-1 | Correctness S1 | Two check-order pairs are untested: `invalid_provider` before `invalid_time` in one entry, and `invalid_time` before `time_regression` at index ≥ 1 |
+| RT-2 | Craftsmanship S1 | Public contract docstrings are missing (`Role`, `WaitReason`, `RejectReason`, `Chosen`, `Wait`, `RoutingConfig` raising `ValueError`, events not validating) |
+| RT-3 | Security N1 | `config` is trusted as a validated `RoutingConfig`. The application composition root must build it only through the normal constructor. |
+
+The remaining nits are recorded in the reviews.
 
 ## Status
 
