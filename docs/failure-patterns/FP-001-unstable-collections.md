@@ -1,0 +1,29 @@
+---
+id: FP-001
+title: Unstable collections at domain boundaries
+status: active
+first_seen: 2026-12-28
+---
+# FP-001 · Unstable collections at domain boundaries
+
+**Pattern.** A domain function accepts a collection that is typed or documented as a `tuple`, but doesn't enforce it, and then reads it more than once: once to validate or verify it, and again to use it. If the input is a generator, an iterator, a mutable list or a `tuple` subclass that overrides `__iter__`/`__contains__`, the two reads can see different contents. The check passes on one view and the decision acts on the other.
+
+**Typical effect.** Fail-open. An exhausted iterator looks empty, and a hostile subclass shows the checker something other than what the user of the collection sees. The annotation doesn't help, because nothing enforces it at runtime.
+
+**Remedy.**
+1. Require `type(x) is tuple` at the boundary and raise `TypeError` before reading any element. Don't accept subclasses.
+2. Validate and use the same exact tuple.
+3. Write regression tests with a generator, an iterator, a list and a hostile tuple subclass that records whether it was read, and assert that it wasn't.
+
+`isinstance`, `cast` or copying with `tuple(x)` are not substitutes: they admit subclasses or run caller code.
+
+## Occurrences
+
+| Where | What could fail open | Finding | Remedy | Regression tests |
+|---|---|---|---|---|
+| Ledger `fold`, `append`, `verify_internal`, `verify_anchored` | Integrity verification: `fold(iter(log))` returned `EMPTY`, and a subclass could get one chain verified while a different one was decoded | 009a-successor security assessment M1 (`79e58b1`), rated material in `009a-successor-ledger-obligations.md` §3 (`9705064`) | 009a-R R1 (`222bb3b`, branch `feature/009a-ledger-remediation`), accepted at `0ee95d3` | X1 iterator exhaustion and X2 tuple subclass in `drafts/assurance/ledger/tests/test_ledger_remediation.py` (`83ea73f`) |
+| Routing `choose` (009c) | Author exclusion: an exhausted `coders` generator makes a former coder eligible as reviewer, which is self-review | 009c brief round 1: correctness S3 and craftsmanship S1 (`3e58338`) | Mandatory addendum A1 (`docs/increments/009c-acceptance-addendum.md`) | R12 in `drafts/assurance/routing/tests/test_routing.py` (pending implementation) |
+
+**Related constraint.** The ledger's open strict-typing obligation (009a-R craftsmanship S1) must not be "fixed" with `isinstance`, because that would reopen this pattern.
+
+**How to use this entry.** Brief authors and reviewers check every collection-typed parameter of a domain function against this pattern. Add a row whenever it recurs.

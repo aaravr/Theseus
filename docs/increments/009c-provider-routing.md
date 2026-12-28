@@ -1,7 +1,7 @@
 ---
-status: proposed
-coder:
-reviewer:
+status: todo
+coder: codex
+reviewer: claude
 round: 1
 ---
 # 009c · Deterministic provider routing (uncredited)
