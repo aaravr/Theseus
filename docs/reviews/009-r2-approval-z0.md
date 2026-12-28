@@ -38,4 +38,15 @@ The R2-C dimensions are a proposal by the operator: the item is tests and docstr
 
 ## Code review GOs
 
-Pending, per item.
+### R2-A (PO-1): statically accepted, round 1, no repair
+
+Candidate `6f4668e` (tests `e5f81eb`, code `6f4668e`, coder Claude). Three fresh Codex Goldfish, quoted verbatim:
+1. Correctness (`docs/reviews/009-r2a-code-round1-codex-correctness.md`): "**BLOCKING:** None." … "VERDICT: GO"
+2. Security (`…-security.md`): "No residual FP-001 bypass was identified within the R2-A contract. The policy enforces PO-1 independently of the coordinator." … "VERDICT: GO"
+3. Craftsmanship (`…-craftsmanship.md`): "The production change is confined to the guard and its documentation." … "VERDICT: GO"
+
+**PO-1 is closed at the component, by static review.** Executable verification is pending.
+
+### R2-B (CO-3), R2-C (RT-1, RT-2)
+
+Pending.
