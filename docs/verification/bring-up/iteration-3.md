@@ -1,0 +1,102 @@
+# Bring-up iteration 3: the approved reseal and two verification restores
+
+Authority: ADR 0009 (iteration 3 of 5) and Z0's decisions in `reseal-proposal.md` §7. This replaces §2–§5 of that proposal with the simpler route recommended in Codot's strategic assessment (mailbox event 39).
+- No acceptance condition changes.
+- It earns no credit, no clearance and no V closure.
+- I1-F1 stays OPEN; there is no vsock probe and no vsock block.
+
+**Differences from `reseal-proposal.md`, disclosed:**
+- The sealed parent is **copied** to a new standalone disk. There's no differencing child and no `Convert-VHD`.
+- Each restore runs a **reduced** set of checks: those that the reseal changed or could have affected. Checks that were left out earn nothing.
+
+## Step 1: host, make the working copy (elevated PowerShell)
+
+```powershell
+$vm='theseus-bringup'; $d='F:\theseus-vm\bringup'; $p="$d\system.vhdx"; $n="$d\system-2.vhdx"
+(Get-VM $vm).State                                   # must be Off: never copy a disk that is in use
+Get-VMHardDiskDrive -VMName $vm                      # must print nothing: the old parent isn't attached
+Test-Path $n                                         # must be False: never overwrite an existing disk
+Copy-Item $p $n                                      # standalone copy on F:; the original is only read
+(Get-FileHash $n -Algorithm SHA256).Hash             # must equal D1: the copy is exact
+(Get-VHD $n).ParentPath                              # must be empty: it's standalone
+Set-ItemProperty $n -Name IsReadOnly -Value $false   # the copy inherits read-only; unlock ONLY the copy
+(Get-Item $p).IsReadOnly                             # must be True: the original stays sealed
+Add-VMHardDiskDrive -VMName $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0 -Path $n
+Set-VMFirmware -VMName $vm -FirstBootDevice (Get-VMHardDiskDrive -VMName $vm)
+@(Get-VMNetworkAdapter -VMName $vm).Count            # must be 0: stays offline
+(Get-VMIntegrationService -VMName $vm | Where-Object Enabled).Name   # must print nothing
+```
+
+If **every** line matches its comment, run `Start-VM $vm; vmconnect localhost $vm`. Otherwise stop and paste the output.
+
+## Step 2: guest, purge and remove (`vmadmin`, then `sudo -i`)
+
+```sh
+dpkg-query -W > /run/before.txt                         # package list before the change (/run is in RAM, so not sealed)
+apt-get -s purge cloud-init snapd unattended-upgrades   # SIMULATION only: lists what would go
+```
+
+**Stop rule (S1):** every `Purg`/`Remv` line must be one of `cloud-init`, `snapd`, `unattended-upgrades` or a metapackage such as `ubuntu-server-minimal`. If anything else appears, especially `git`, `podman`, `python3`, `python3-pytest`, `uidmap`, `slirp4netns` or `crun`, run `poweroff` and paste the output. Otherwise:
+
+```sh
+apt-get purge -y cloud-init snapd unattended-upgrades   # the approved purge; no autoremove
+rm -rf /etc/cloud /var/lib/cloud /root/.ssh /home/vmadmin/.ssh   # cloud-init leftovers and the two empty .ssh directories
+dpkg-query -W > /run/after.txt
+diff /run/before.txt /run/after.txt                     # inventory check: exactly the removed packages, nothing else
+dpkg -l git podman python3 python3-pytest uidmap slirp4netns crun   # approved tools: all still "ii"
+sha256sum /run/after.txt                                # inventory fingerprint, for comparing the restores
+sha256sum /etc/passwd /etc/group /etc/sudoers           # identity files: any change from iteration 1 is recorded and explained
+ls -d /root/.ssh /home/vmadmin/.ssh /etc/cloud /var/lib/cloud /var/lib/snapd /snap   # each: "No such file"
+poweroff
+```
+
+## Step 3: host, seal the copy
+
+```powershell
+Remove-VMHardDiskDrive -VMName $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0   # detach before sealing
+Set-ItemProperty $n -Name IsReadOnly -Value $true    # seal it
+(Get-FileHash $n -Algorithm SHA256).Hash             # D2: the new sealed disk's hash
+(Get-FileHash $p -Algorithm SHA256).Hash             # must still equal D1
+```
+
+## Step 4: two fresh restores of D2 (run once with `a`, then once with `b`)
+
+**Host:**
+
+```powershell
+$c="$d\child3-a.vhdx"; New-VHD -Path $c -ParentPath $n -Differencing | Out-Null   # throwaway child; D2 is only read
+Add-VMHardDiskDrive -VMName $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0 -Path $c
+Set-VMFirmware -VMName $vm -FirstBootDevice (Get-VMHardDiskDrive -VMName $vm)
+@(Get-VMNetworkAdapter -VMName $vm).Count; (Get-VMIntegrationService -VMName $vm | Where-Object Enabled).Name   # 0, then nothing
+@(Get-VMSnapshot -VMName $vm).Count; (Get-VHD $c).ParentPath   # 0, then ...\system-2.vhdx
+Start-VM $vm; vmconnect localhost $vm
+```
+
+**Guest** (`vmadmin`, then `sudo -i`):
+
+```sh
+ip -o link; ip route; ip -6 route         # lo only; no IPv4 route; IPv6 only ::1 on lo
+ss -tulnp                                 # only systemd-resolve on 127.0.0.53 (the accepted I1-F4)
+findmnt -rn -o FSTYPE                     # no 9p, cifs, nfs, virtiofs or drvfs
+dpkg-query -W > /run/p.txt; sha256sum /run/p.txt   # must equal the step-2 after.txt hash
+dpkg -l cloud-init snapd unattended-upgrades       # none "ii"
+ls -d /root/.ssh /home/vmadmin/.ssh       # "No such file" for each
+id tester; sudo -l -U tester              # no sudo group; "not allowed to run sudo"
+sha256sum /etc/passwd /etc/group /etc/sudoers      # must equal step 2's values
+grep vsock /proc/modules; ls -l /dev/vsock         # passive VSOCK view only (I1-F1 stays OPEN); creates no socket
+poweroff
+```
+
+**Host:**
+
+```powershell
+Remove-VMHardDiskDrive -VMName $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0
+Remove-Item $c                                       # discard the child
+(Get-FileHash $n -Algorithm SHA256).Hash             # must still equal D2
+```
+
+Repeat step 4 with `child3-b.vhdx`. Then paste every output from steps 1–4.
+
+## Exit for this iteration
+
+The iteration ends when D2 is sealed, both restores match each other and match step 2, and D1 is unchanged. That meets exit criteria 1–2 of ADR 0009 for D2. Criterion 3 is met by Z0's decisions, with I1-F1 explicitly open. Then comes criterion 4, a bounded rehearsal, which is Z0's decision. No clearance and no V closure.
