@@ -76,3 +76,35 @@ No human intervention was needed during the review itself.
 - Static review only. No outcome above implies that the tests pass.
 - The cost picture is incomplete (see above).
 - n = 1.
+
+## Addendum (Z0, 2026-12-28): later dimension-specific assessments
+
+**Observation.** All four initial Goldfish reviews passed the implementation, with no blocking finding. A later **targeted craftsmanship** Goldfish then found:
+- complexity violations above the baseline maxima: `apply` CC 34 and cognitive 42; `_valid` CC 17 and cognitive 14;
+- duplicated validation rules.
+
+It judged the ledger DOES NOT MEET BASELINE (CO-1, CO-2). A targeted **security** Goldfish found one material integrity issue (M1, the double iteration in `fold`) and an append/replay divergence (L1). The general-purpose reviews had not reported either.
+
+**Reading.** The initial four were instructed against the brief's acceptance contract, which named no complexity limits. They found what they were asked to find. A review dimension that isn't asked for isn't reliably covered. This is one observation (n = 1, same model family), not a measured effect.
+
+**Incremental cost and value per dimension:**
+
+| Dimension | Sessions | Cost | Elapsed | Tokens (output / cache read / cache write) | Incremental value |
+|---|---|---|---|---|---|
+| Correctness (comprehension, 2× antagonistic, readiness) | 4 Claude | not captured | 4 min 10 s in parallel | not captured | GO; RO-1..RO-6 (untested rules); commit-order and environment gaps |
+| Security (targeted) | 1 Claude | $0.73 | 3 min 34 s | 21,427 / 79,550 / 35,599 | M1 (material, fail-open integrity), L1 (material, poisoned log), L2–L5 |
+| Craftsmanship (targeted) | 1 Claude | $0.90 | 4 min 12 s | 26,846 / 44,760 / 44,075 | CO-1, CO-2 (baseline violations), duplicated rules, two approved exceptions (E1, E2) |
+
+Value is stated as the distinct findings each dimension alone contributed. The correctness Goldfish costs weren't captured, so there's no total and no per-finding cost.
+
+**Policy consequence (Z0).** For future implementation increments, craftsmanship compliance is a **required acceptance dimension**, not an optional assessment after acceptance (craftsmanship baseline §6).
+
+**Subsequent costs on 009b (brief phase, Codex), for comparison:**
+
+| Session | Tokens |
+|---|---|
+| Round 1 correctness | 26,524 |
+| Round 1 craftsmanship | 16,747 |
+| Round 2 correctness | 18,135 |
+| Round 2 craftsmanship | 18,476 |
+| Round 3 correctness confirmation (owner-authorised exception) | 17,159 |
