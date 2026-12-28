@@ -26,7 +26,17 @@
 
 ## Code review GOs
 
-Pending.
+Candidate: `0345af3` (tests `41febe7`, code `391f8ad`, the single repair `0345af3`). Round 1: correctness GO, security CHANGES (B1: unstable `controls` could hide a Z0 pause, FP-001), craftsmanship GO. Round 2, three fresh Codex Goldfish, quoted verbatim:
+
+1. Correctness (`docs/reviews/009d-code-round2-codex-correctness.md`): "The repair resolves both round-one correctness findings and addresses the controls bypass without introducing a correctness regression." … "VERDICT: GO"
+2. Security (`docs/reviews/009d-code-round2-codex-security.md`): "B1 — Unstable controls bypass Z0 pause | **Resolved**" … "VERDICT: GO"
+3. Craftsmanship (`docs/reviews/009d-code-round2-codex-craftsmanship.md`): "Both round-1 craftsmanship findings are resolved. The repair is cohesive, proportionate and within the approved scope." … "VERDICT: GO"
+
+**009d is statically accepted** in all three required dimensions. The review budget is used up: two rounds, one repair.
+
+**Shared round-2 nit, applied as bookkeeping and not as a code repair:** FP-001 had overstated the evidence. The plain-list case is shown rejected, not shown unread, and the hostile subclass instruments iteration and length but not indexing. The FP-001 wording was corrected in the acceptance commit. The test is unchanged.
+
+**Open obligations, preserved:** CO-3 (ledger strict typing), RT-1 to RT-3 (routing) and PO-1 (the policy's `controls` container check, guarded at 009d's boundary).
 
 ## Status
 
