@@ -479,6 +479,30 @@ def test_r10_first_rejection_within_one_entry():
     )) == Rejected(RejectReason.time_regression, 1)
 
 
+def test_r10_invalid_provider_precedes_invalid_time():
+    assert route(history=(
+        CooldownStarted("codex", T),
+    )) == Chosen("gemini")
+    assert route(history=(
+        CooldownStarted("Codex", datetime(2026, 12, 28, 12)),
+    )) == Rejected(RejectReason.invalid_provider, 0)
+
+
+def test_r10_second_instant_is_validated_before_regression_check():
+    assert route(history=(
+        CooldownStarted("codex", T),
+        CooldownStarted("codex", T),
+    )) == Chosen("gemini")
+    assert route(history=(
+        CooldownStarted("codex", T),
+        CooldownStarted("codex", datetime(2026, 12, 28, 12)),
+    )) == Rejected(RejectReason.invalid_time, 1)
+    assert route(history=(
+        CooldownStarted("codex", T),
+        CooldownStarted("codex", datetime(1999, 12, 31, tzinfo=timezone.utc)),
+    )) == Rejected(RejectReason.invalid_time, 1)
+
+
 # --- R11 production import boundary --------------------------------------
 
 

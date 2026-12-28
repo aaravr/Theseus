@@ -32,15 +32,21 @@ __all__ = (
 
 
 class Role(Enum):
+    """Routing role. Callers convert the ledger role string with Role(value)."""
+
     coder = "coder"
     reviewer = "reviewer"
 
 
 class WaitReason(Enum):
+    """Why no provider can be chosen for a valid routing request."""
+
     no_eligible_provider = "no_eligible_provider"
 
 
 class RejectReason(Enum):
+    """Rejection reasons in check order within each input."""
+
     invalid_now = "invalid_now"
     invalid_coder = "invalid_coder"
     unknown_control = "unknown_control"
@@ -62,7 +68,13 @@ def _valid_id(value: object) -> bool:
 
 @dataclass(frozen=True)
 class RoutingConfig:
-    """Distinct providers in selection order and a positive cooldown."""
+    """Distinct providers in selection order and a positive cooldown.
+
+    Construction raises ValueError unless roster is a non-empty exact tuple
+    of distinct identifiers and cooldown is a strictly positive exact timedelta.
+    Each identifier must be an exact str fully matching the ASCII pattern
+    [a-z][a-z0-9]*(?:-[a-z0-9]+)* without normalisation.
+    """
 
     roster: tuple[str, ...]
     cooldown: timedelta
@@ -80,7 +92,10 @@ class RoutingConfig:
 
 @dataclass(frozen=True)
 class CooldownStarted:
-    """An accepted quota or auth outcome at its original instant."""
+    """An accepted quota or auth outcome at its original instant.
+
+    Construction performs no validation. choose rejects invalid entries.
+    """
 
     provider: str
     at: datetime
@@ -88,7 +103,10 @@ class CooldownStarted:
 
 @dataclass(frozen=True)
 class ProviderReturned:
-    """An early return from an active cooldown."""
+    """An early return from an active cooldown.
+
+    Construction performs no validation. choose rejects invalid entries.
+    """
 
     provider: str
     at: datetime
@@ -96,7 +114,10 @@ class ProviderReturned:
 
 @dataclass(frozen=True)
 class Quarantined:
-    """Permanent exclusion for the remainder of this increment."""
+    """Permanent exclusion for the remainder of this increment.
+
+    Construction performs no validation. choose rejects invalid entries.
+    """
 
     provider: str
     at: datetime
@@ -105,11 +126,15 @@ class Quarantined:
 
 @dataclass(frozen=True)
 class Chosen:
+    """The first roster provider eligible for the requested role."""
+
     provider: str
 
 
 @dataclass(frozen=True)
 class Wait:
+    """A valid request with no eligible provider for the requested role."""
+
     reason: WaitReason
 
 

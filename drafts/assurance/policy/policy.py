@@ -238,9 +238,15 @@ def evaluate(
 ) -> Evaluation | Rejected:
     """Validate controls in order, then derive every budget from the facts.
 
-    Returns the first invalid control as ``Rejected`` (zero-based index),
-    otherwise the ``Evaluation`` whose fields are documented on that class.
+    Raises ``TypeError``, before reading any element or the facts, unless
+    ``controls`` is an exact tuple: an exhausted or hostile collection
+    could otherwise hide a Z0 pause (FP-001, PO-1). ``decide`` inherits
+    this through ``evaluate``. Returns the first invalid control as
+    ``Rejected`` (zero-based index), otherwise the ``Evaluation`` whose
+    fields are documented on that class.
     """
+    if type(controls) is not tuple:
+        raise TypeError("controls must be an exact tuple")
     read = _read_controls(controls, config.failover_bound)
     if isinstance(read, Rejected):
         return read

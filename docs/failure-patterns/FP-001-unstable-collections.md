@@ -30,7 +30,7 @@ first_seen: 2026-12-28
 
 | Where | What could fail open | Finding | Remedy | Regression tests |
 |---|---|---|---|---|
-| Policy `evaluate`/`decide` (009b), reached through 009d `next_step` | The Z0 pause: unstable `controls` hide `PauseRequested` | 009d code round 1, security B1 | 009d boundary check. Open policy obligation PO-1: the component itself still accepts non-tuples | `test_c5_unstable_controls_cannot_hide_a_pause` |
+| Policy `evaluate`/`decide` (009b), reached through 009d `next_step` | The Z0 pause: unstable `controls` hide `PauseRequested` | 009d code round 1, security B1 | 009d boundary check, then closed at the component by 009-R2 R2-A (`6f4668e`; three Codex GOs) | `test_c5_unstable_controls_cannot_hide_a_pause` (009d); P13 (`e5f81eb`) |
 
 **Related constraint.** The ledger's open strict-typing obligation (009a-R craftsmanship S1) must not be "fixed" with `isinstance`, because that would reopen this pattern.
 
