@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 coder: codex
-reviewer:
+reviewer: claude
 round: 1
 ---
 # 009a-successor · State and event ledger (uncredited)
