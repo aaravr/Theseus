@@ -51,3 +51,14 @@ Everything referenced here is committed and pushed. It is in draft PRs #8 (`feat
 - Next: Z0 decides; then, if Z0 approves, a brief for the bounded rehearsal and its probe, with a read-only Codex review. The commits are local; pushing them needs Z0.
 - **Z0, 2026-12-28 (verbatim in `iteration-3-observations.md` §12):** I3-F1, I3-F2 and I3-F3 are accepted, so criterion 3 is satisfied, and I1-F1 stays OPEN. One criterion-4 brief is authorised, with a read-only Codex review. Nothing is executed until the brief gets a GO and Z0 separately approves execution. The push of the outstanding commits is authorised; nothing is merged.
 - **Criterion 4 brief: BLOCKED at the review limit (2026-12-28).** Codex round 1 CHANGES (B1–B3); revision 2; round 2 CHANGES. Round 2 resolved B3, S1–S4, N1 and N2, and partly resolved B1 and B2. Three findings, all new, remain blocking, and all concern the host PowerShell mechanics: B4, no single execution boundary for a pasted block; B5, `P-CHILD` doesn't establish ownership of a child disk, and C detaches before checking the parent; B6, the cleanup initialisation omits `Need`. Codex judged the probe's counts and exit statuses correct, and the scope right. Escalated to Z0. Nothing has been executed.
+
+## Z0's decision on the blocked criterion-4 brief (2026-12-28; verbatim)
+
+```text
+Do not run a third repair round and do not execute the blocked criterion‑4 brief. Push the five local commits through 349c025 to the existing feature branch, without merging. Preserve the blocked brief and both Codex reviews. Record criterion 4 as unresolved and prepare, only after this is recorded, a proposal for a minimal replacement rehearsal focused on the smallest fail-closed procedure. No new VM work, VSOCK probe, clearance or V-closure.
+```
+
+- **Criterion 4 is UNRESOLVED.** `criterion-4-brief.md` stays `status: blocked` and is kept unchanged as the record, together with `docs/reviews/criterion-4-brief-round{1,2}-codex.md`. It is never executed. There is no round 3.
+- **Pushed:** a127e84..349c025. That is four commits, because a127e84 was already pushed earlier. Nothing is merged.
+- **Next:** a proposal for a minimal replacement rehearsal (`rehearsal-min-proposal.md`), written only after this record. It needs Z0's decision before any review or execution.
+- No new VM work, no VSOCK probe (I1-F1 OPEN), no clearance and no V closure.
