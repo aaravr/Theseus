@@ -114,3 +114,11 @@ This analysis is by reading only. Executable confirmation across locales and TZ 
 ## 6. Effect on 009b
 
 009b reads `Facts` fields only. It never calls `fold`, `append`, `apply` or the codec. None of M1, L1, L2 or CO-1/2 affects its inputs as specified. Its tests build literal `Facts` and don't depend on ledger behaviour.
+
+## 7. Outstanding after 009a-R (Z0, 2026-12-28)
+
+009a-R (`222bb3b`, accepted at `0ee95d3`) closed M1, L1, L2, L4, CO-1, CO-2, RO-1..RO-6 and the R6 duplications. All of this is by reading; executable verification is pending.
+
+| ID | Source | Obligation | Constraint |
+|---|---|---|---|
+| CO-3 | 009a-R craftsmanship review S1 | Strict typing: the annotations in `_valid` and `apply` do not narrow `object`, and `_EVENTS` is typed `tuple[Any, ...]` (`ledger.py:58`, `:213-215`, `:244`). A strict type checker would fail. | **Do not weaken exact-type validation.** `isinstance` or `cast` would reopen FP-001/M1. No repair round is started without Z0's approval. |
