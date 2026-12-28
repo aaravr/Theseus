@@ -22,8 +22,21 @@
 
 ## Code review GOs
 
-Pending.
+Candidate: `222bb3b` (tests `83ea73f`, code `222bb3b`, both by Codex). Round 1, three fresh Claude Goldfish, quoted verbatim:
+
+1. Correctness (`docs/reviews/009a-r-code-round1-claude-correctness.md`): "No blocking findings in the correctness dimension." … "VERDICT: GO"
+2. Security (`docs/reviews/009a-r-code-round1-claude-security.md`): "M1 and L1 are closed with no residual bypass I could find, and the new time codec is fixed-position, total and fails closed." … "VERDICT: GO"
+3. Craftsmanship (`docs/reviews/009a-r-code-round1-claude-craftsmanship.md`): "**Nothing exceeds a maximum.** E1 (`decode`) and E2 (`verify_internal`) lapse, and no new exception is needed." … "VERDICT: GO"
+
+**009a-R is statically accepted** in all three required dimensions. No repair round was used.
+
+**Open, non-blocking obligations carried by the ledger:**
+- Craftsmanship S1: the new annotations would not pass a strict type checker (`ledger.py:213-215`, `:244`, `:58`). The remedy must keep exact-type checks (no `isinstance`).
+- Nits recorded in the three reviews, including the new `typing` import that contradicts the brief's "no new import" wording (allowlisted; no boundary effect).
 
 ## Status
 
-Not started. No executable verification, admission or clearance is claimed. The original 009a-successor static GO (`fb781b7`) and all subsequent findings stay unchanged.
+- **Executable verification:** pending.
+- **Assurance admission:** pending. No component depending on the ledger receives trusted admission until it is executably verified.
+
+Statically accepted. No executable verification, admission or clearance is claimed. The original 009a-successor static GO (`fb781b7`) and all subsequent findings stay unchanged.
