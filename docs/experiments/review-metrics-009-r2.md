@@ -25,5 +25,5 @@ The two providers report cost differently: Codex gives tokens, Claude gives USD.
 - **R2-B craftsmanship S1** found a maintainability risk: positional construction duplicates the field order. Correctness and security did not raise it. It is recorded as CO-4.
 - **False positives:** none observed.
 - **Operational failures:** none. Every Codex session ran with stdin closed, which follows the OF-001 remedy.
-- **Elapsed time:** from the approval commit `f73d540` (about 23:35Z) to the acceptance commit `3b27c32` (about 23:56Z), roughly 21 minutes for all three items, including one repair.
+- **Elapsed time:** from the approval commit `f73d540` (23:41:40Z) to the acceptance commit `3b27c32` (23:55:08Z), about 13.5 minutes for all three items, including one repair.
 - **Human interventions:** none after Z0's approval.
