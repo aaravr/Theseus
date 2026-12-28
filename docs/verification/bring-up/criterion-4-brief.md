@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: changes
 author: claude
 reviewer: codex (read-only)
-round: 1
+round: 2
 ---
 
 # Criterion 4 brief: one bounded rehearsal with a reviewed probe
