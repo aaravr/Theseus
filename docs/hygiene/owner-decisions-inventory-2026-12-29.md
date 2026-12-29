@@ -97,7 +97,7 @@ This is the same decision as I1-F1 below.
 - WP2/WP3 are frozen at `48ef25b`. They are unpublished and remain CHANGES.
 - The RF-003 outcome (`docs/research/RF-003-complexity-reduction-experiment.md`).
 - **WP1:** the disposition table (`docs/hygiene/wp1-disposition-2026-12-29.md`), the PR, and merge authority.
-- **Branch protection:** the revision-2 confirmation outcome. Activation of Tier 1 is a separate authority.
+- **Branch protection:** the revision-2 confirmation is **CHANGES** (B2.1 and B2.2, caused by the repair). The work stopped and was escalated. Activation of Tier 1 is a separate authority.
 - **RF number collision:** "RF-003" also names `docs/research/RF-003-wp1-specification-authoring-defects.md`, which the operator created earlier.
   - Z0 named the new experiment RF-003. Both files are kept as they are.
   - Z0 may wish to renumber one of them, through an appended note only.
