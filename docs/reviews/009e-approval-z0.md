@@ -411,3 +411,57 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 | **Addendum A1** | **BLOCKED.** Four confirmations, all CHANGES; the last had 0 blocking findings |
 | Implementation, executable verification, admission, merge | None |
 | CO-4, CD-1, PO-2, RT-3 | Unchanged |
+
+## A1 editorial correction and owner disposition (Z0, 2026-12-29)
+
+**Classification:** this is an explicit **owner adjudication of non-blocking findings after specification convergence**. It is **not** another repair-budget extension, **not** a retrospective reviewer GO, **not** a security waiver and **not** a containment exception. It supersedes the requirement for a further comprehensive GO for A1 only, and does not change the global review policy. Z0's message, verbatim:
+
+> The fourth confirmation establishes that no blocking findings remain. I am authorising a final, narrowly scoped editorial correction and owner disposition.
+>
+> 1. Editorial corrections
+>
+> * Delete the E12 sentence claiming that rejection after consumption necessarily fails the instrumented tests.
+> * Qualify the adjacent description of subclass counters: they observe instrumented method calls, not every possible traversal. Direct base-class calls can bypass the instrumentation.
+> * Remove the duplicate acceptance-status condition.
+>
+> Retain the mandatory structural production requirement, existing tests and independent implementation source-review obligation unchanged.
+>
+> Do not introduce replacement assurance claims, new tests, gates or architectural requirements.
+>
+> 2. Closure
+>
+> Perform one bounded independent diff confirmation that the editorial corrections have been applied and no substantive requirement has changed.
+>
+> Do not commission another comprehensive brief review.
+>
+> If the diff confirmation succeeds, I authorise owner acceptance of the corrected addendum, explicitly recording:
+>
+> * The original reviewer verdict remains CHANGES, with zero blocking findings.
+> * The two non-blocking findings have been dispositioned by the owner.
+> * This is not a retrospective reviewer GO, a security waiver or a containment exception.
+>
+> This decision supersedes the earlier requirement for a further comprehensive GO verdict for A1 only. It does not change the global review policy.
+>
+> 3. Implementation
+>
+> Following successful diff confirmation and recorded owner acceptance, proceed with the previously authorised 009e implementation.
+>
+> Codex implements; Claude independently reviews correctness, craftsmanship and security.
+>
+> All existing implementation scope, test-first requirements, deterministic gates, repair budgets and publication restrictions remain unchanged.
+>
+> 4. Evidence and publication
+>
+> Publish the corrected documentation and owner disposition following the established secret scan, scope and exact-SHA reconciliation procedures.
+>
+> Preserve all earlier findings and verdicts.
+>
+> Implementation publication still requires separate authorisation.
+>
+> 5. Research
+>
+> Record this as an explicit owner adjudication of non-blocking findings after specification convergence, rather than another repair-budget extension.
+>
+> CO-4, CD-1, PO-2 and RT-3 remain unchanged.
+>
+> No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
