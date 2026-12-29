@@ -94,3 +94,10 @@ The comparison is meaningful only once a route exists (§3.2 point 2).
 1. **Adopt the principle as the default for interim preparation** (owner decision): established tooling and reviewed single-action steps first; a bespoke helper only on demonstrated necessity, and then test-first.
 2. **Do not start WP3 rework** until WP2's gates have an authorised path. The binding constraints are the environment and the evidence path, not the tooling.
 3. **Keep the frozen WP3 tools and fixtures as historical material.** The fixtures' failure classes are reusable as the negative-sample set for any replacement procedure.
+
+## Correction (appended 2026-12-29): renumbered RF-004
+
+On Z0's instruction after mailbox event 93, **this complexity-reduction experiment is RF-004.**
+- `RF-003` remains the number of `docs/research/RF-003-wp1-specification-authoring-defects.md`.
+- This file keeps its original name and text, so that existing cross-references still resolve. Every mention of "RF-003" above, and in the records that cite this file, means **RF-004** when it refers to the complexity-reduction experiment.
+- No verdict or other content is changed.

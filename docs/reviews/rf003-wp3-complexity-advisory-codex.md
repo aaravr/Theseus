@@ -724,3 +724,6 @@ The highest-priority unresolved engineering work remains qualification of the ex
 The evidence supports reducing bespoke implementation complexity. It does not yet establish that the resulting manual procedure is executable, safer in practice or less expensive overall. Those are appropriate outcomes to measure in RF-003 through independent review effort, rehearsal failures, new defects and owner interventions.
 
 ADVISORY: COMPLETE
+---
+
+**Operator's correction (appended 2026-12-29; not part of the verbatim assessment):** this advisory belongs to experiment **RF-004**, renumbered on Z0's instruction. The verbatim text above is unchanged.

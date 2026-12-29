@@ -102,3 +102,5 @@ This is the same decision as I1-F1 below.
   - Z0 named the new experiment RF-003. Both files are kept as they are.
   - Z0 may wish to renumber one of them, through an appended note only.
 - DO-22 stays open. CO-4, CD-1, PO-2 and RT-3 keep their dispositions.
+
+**Correction (appended 2026-12-29):** Z0 resolved the RF number collision. The complexity-reduction experiment is **RF-004**, and `RF-003` remains the WP1 note. Mentions of "the RF-003 outcome" above mean RF-004.
