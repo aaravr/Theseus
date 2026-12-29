@@ -511,3 +511,91 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 - **Status:** static GO only. **No** executable verification (the tests have never been run), **no** assurance admission, **no** merge.
 - The implementation is **not published**. It needs separate authority, and the review records share the branch with it, so they are not published either.
 - RT-3 stays open until 009e is accepted. CO-4, CD-1 and PO-2 are unchanged.
+
+## Z0, 2026-12-29: security remediation (S1, S2), deferred findings, publication (verbatim)
+
+> The first-pass static GO for 009e at 85904b9 is acknowledged. Preserve all three original verdicts and the zero-repair first-pass acceptance in the research metrics.
+>
+> 1. Security remediation
+>
+> Authorised: one narrowly scoped security remediation increment addressing S1 and S2.
+>
+> These are owner-prioritised should-fix findings, not retrospective blocking findings.
+>
+> Codex implements; Claude independently reviews correctness, security and craftsmanship.
+>
+> For S1:
+>
+> * Accept only the explicitly specified successful persistence acknowledgement.
+> * Handle StoreConflict according to the existing contract.
+> * Reject unexpected or malformed responses without treating them as successful persistence.
+> * Ensure that an unrecognised acknowledgement cannot lead to runner invocation, advancement of runtime state or a false success report.
+> * Do not claim that acknowledgement validation proves actual durable persistence.
+>
+> For S2:
+>
+> * Validate the acquisition result against the existing port contract.
+> * Handle Busy explicitly.
+> * Establish that a returned Lease satisfies the applicable boundary requirements before undertaking governed work.
+> * Reject malformed or unexpected acquisition results.
+> * Preserve the lease lifecycle and release guarantees. Do not attempt to release an unvalidated lease token.
+>
+> Add targeted acceptance tests before modifying production code. Include positive controls, malformed responses and assertions that prohibited downstream actions do not occur.
+>
+> Do not execute candidate code or tests.
+>
+> If either fix requires a substantive change to the accepted port contract, stop and escalate before implementation.
+>
+> 2. Remaining findings
+>
+> Defer the craftsmanship findings and nits as individually tracked obligations, with source locations and rationale.
+>
+> For the string-versus-enum mismatch, establish whether it can affect runtime behaviour.
+>
+> For the untested helper, establish whether its behaviour is covered indirectly by existing acceptance criteria.
+>
+> Escalate either finding if it presents a material correctness or security concern. Do not silently expand the remediation scope.
+>
+> 3. Review and publication
+>
+> Obtain one bounded independent static review covering the security remediation and its impact on previously accepted 009e behaviour.
+>
+> If CHANGES, stop and escalate. No additional repair is authorised.
+>
+> If GO, publication of the complete implementation history, original review records, security remediation and confirmation is authorised, following:
+>
+> * Secret scans.
+> * Deterministic scope and architecture checks.
+> * Exact-SHA evidence reconciliation.
+> * Ordinary fast-forward push only.
+> * Explicit documentation of outstanding obligations and verification status.
+>
+> Preserve 85904b9 as the original first-pass static acceptance record. Do not rewrite history.
+>
+> If the remediation does not achieve GO, hold publication and report.
+>
+> 4. Mailbox infrastructure
+>
+> Record the theseus-worker connection failure as an operational incident.
+>
+> Continue using the authorised fallback client. Do not restart the worker, reactivate legacy automation or change infrastructure configuration without separate authority.
+>
+> 5. Research metrics
+>
+> Distinguish:
+>
+> * First-pass implementation acceptance.
+> * Owner-prioritised security hardening.
+> * Mandatory defect repairs.
+> * Deferred craftsmanship obligations.
+> * Static assurance versus demonstrated runtime correctness.
+>
+> 6. Stop conditions
+>
+> Stop after security remediation review and authorised publication, or earlier if a blocker emerges.
+>
+> CO-4, CD-1 and PO-2 remain unchanged. RT-3 must not be represented as executably verified or independently admitted.
+>
+> No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
+>
+> Report exact SHAs, review verdicts, deferred obligations and publication status through the mailbox.
