@@ -112,3 +112,19 @@ These are not repaired here, because the extension authorised no repair after ro
 | Escalation | `5785b60` |
 
 **009e implementation remains unauthorised. Nothing has been pushed since `5785b60`.**
+
+## Addendum A1: confirmation CHANGES, ESCALATED (Z0, 2026-12-29)
+
+The addendum is at `18dcc23` (first draft `8cefdeb`, with wording fixes before review). It amends the accepted brief `df40fd1`. One bounded Codex confirmation returned **CHANGES** (`009e-addendum-A1-confirmation-codex.md`, verbatim):
+
+- **BLOCKING B1:** E12 doesn't require the outer `raw` boundary to reject a generator, an iterator or a list, shown unread or unconsumed. An implementation that first calls `dict(raw)` would pass.
+- **BLOCKING B2:** A1.3's release-failure wording ("the lease has ended …") contradicts A1.1. A raising release may leave the lease valid until a production deadline, or indefinitely in the fake.
+- **SHOULD-FIX:**
+  - S1: idempotency should speak of *committed* closure, not submission.
+  - S2: the name-based E8 probe can't by itself establish the no-`instant + cooldown` rule.
+- **NITs:**
+  - N1: the inventory still lists `COOLDOWN_SECONDS_MIN`.
+  - N2: qualify the JSON interoperability claim.
+- **Confirmed sound:** BN-1; E11; E12 for `roster`; the cooldown derivation; the conversion and int64 digest; routing arithmetic; scope.
+
+**Per Z0, the work stops and escalates.** No repair has been made. **009e implementation is NOT authorised,** because its condition (addendum GO) failed. The accepted brief at `df40fd1` is unchanged.

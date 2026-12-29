@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: confirmation-changes-escalated
 amends: docs/increments/009e-runtime-cycle.md at df40fd1c3823ccaa9149c02f655c77fe4a9dbb5b (acceptance recorded at 7b7d63f2c9734bfda93634026cb3545d4d779b68)
 ---
 # 009e Addendum A1 · Pre-implementation clarifications (mandatory)
