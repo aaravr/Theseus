@@ -9,7 +9,7 @@ import json as _json
 from dataclasses import dataclass as _dataclass, fields as _fields, replace as _replace
 from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
 from enum import Enum as _Enum
-from typing import TypeGuard as _TypeGuard, get_args as _get_args
+from typing import NoReturn as _NoReturn, TypeGuard as _TypeGuard
 
 GENESIS = "0" * 64
 _MAX_INTEGER = 2147483647
@@ -55,7 +55,7 @@ class Outcome(_Event):
 
 
 _EventValue = Started | Assigned | Outcome
-_EVENTS = _get_args(_EventValue)
+_EVENTS: tuple[type[_EventValue], ...] = (Started, Assigned, Outcome)
 
 
 @_dataclass(frozen=True)
@@ -209,8 +209,12 @@ def _valid_outcome(event: Outcome) -> bool:
     )
 
 
+def _is_event(event: object) -> _TypeGuard[_EventValue]:
+    return any(type(event) is cls for cls in _EVENTS)
+
+
 def _valid(event: object) -> _TypeGuard[_EventValue]:
-    if not any(type(event) is cls for cls in _EVENTS):
+    if not _is_event(event):
         return False
     if not _valid_at(event.at):
         return False
@@ -218,7 +222,9 @@ def _valid(event: object) -> _TypeGuard[_EventValue]:
         return _valid_started(event)
     if type(event) is Assigned:
         return _valid_assigned(event)
-    return _valid_outcome(event)
+    if type(event) is Outcome:
+        return _valid_outcome(event)
+    return False
 
 
 def apply(facts: Facts, event: object) -> Accepted | Rejected:
@@ -231,17 +237,25 @@ def apply(facts: Facts, event: object) -> Accepted | Rejected:
     """
     if not _valid(event):
         return Rejected(Rejection.malformed, facts)
+    # Rules 2–3: Started must come first and only once.
     starting = type(event) is Started
     if facts.started == starting:
         reason = Rejection.already_started if starting else Rejection.not_started
         return Rejected(reason, facts)
     if facts.last_at is not None and event.at < facts.last_at:
         return Rejected(Rejection.time_regression, facts)
+    return _transition(facts, event)
+
+
+def _transition(facts: Facts, event: _EventValue) -> Accepted | Rejected:
+    """Dispatch a validated event after the common rejection rules."""
     if type(event) is Started:
         return _start(facts, event)
     if type(event) is Assigned:
         return _assign(facts, event)
-    return _close(facts, event)
+    if type(event) is Outcome:
+        return _close(facts, event)
+    return Rejected(Rejection.malformed, facts)
 
 
 def _start(facts: Facts, event: Started) -> Accepted:
@@ -352,7 +366,13 @@ def _parse_at(value: object) -> _datetime:
     if not digits.isascii() or not digits.isdigit():
         raise MalformedEvent()
     try:
-        return _datetime(*(int(part, 10) for part in parts), tzinfo=_timezone.utc)
+        year, month, day, hour, minute, second, microsecond = (
+            int(part, 10) for part in parts
+        )
+        return _datetime(
+            year, month, day, hour, minute, second, microsecond,
+            tzinfo=_timezone.utc,
+        )
     except ValueError as error:
         raise MalformedEvent() from error
 
@@ -366,7 +386,9 @@ def encode(event: object) -> bytes:
     """
     if not _valid(event):
         raise MalformedEvent()
-    obj = {field.name: getattr(event, field.name) for field in _fields(event)}
+    obj: dict[str, object] = {
+        field.name: getattr(event, field.name) for field in _fields(event)
+    }
     obj["type"] = event.type
     obj["at"] = _format_at(event.at)
     return _json.dumps(
@@ -375,7 +397,7 @@ def encode(event: object) -> bytes:
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    obj = {}
+    obj: dict[str, object] = {}
     for key, value in pairs:
         if key in obj:
             raise MalformedEvent()
@@ -383,7 +405,7 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return obj
 
 
-def _reject_number(token: str) -> None:
+def _reject_number(token: str) -> _NoReturn:
     raise MalformedEvent()
 
 
@@ -398,16 +420,52 @@ def _parse_integer(token: str) -> int:
     return int(token, 10)
 
 
+def _wire_string(value: object) -> str:
+    if type(value) is not str:
+        raise MalformedEvent()
+    return value
+
+
+def _wire_integer(value: object) -> int:
+    if type(value) is not int:
+        raise MalformedEvent()
+    return value
+
+
+def _wire_event(
+    cls: type[_EventValue], at: _datetime, obj: dict[str, object],
+) -> _EventValue:
+    """Construct an event from its checked key set and exact wire types."""
+    if cls is Started:
+        return Started(
+            at, _wire_string(obj["increment"]), _wire_string(obj["config_digest"]),
+        )
+    if cls is Assigned:
+        return Assigned(
+            at, _wire_integer(obj["assignment"]), _wire_integer(obj["step"]),
+            _wire_string(obj["role"]), _wire_string(obj["provider"]),
+        )
+    if cls is Outcome:
+        verdict = obj["verdict"]
+        return Outcome(
+            at, _wire_integer(obj["assignment"]), _wire_string(obj["provider"]),
+            _wire_string(obj["exit_class"]),
+            None if verdict is None else _wire_string(verdict),
+        )
+    raise MalformedEvent()
+
+
 def _event_from_object(obj: object) -> _EventValue:
     """Require exactly the named event's fields and parse its wire time."""
-    if type(obj) is not dict or type(obj.get("type")) is not str:
+    if type(obj) is not dict:
         raise MalformedEvent()
-    name = obj.pop("type")
+    fields: dict[str, object] = obj
+    name = _wire_string(fields.get("type"))
+    fields.pop("type")
     cls = next((candidate for candidate in _EVENTS if candidate.__name__ == name), None)
-    if cls is None or obj.keys() != {field.name for field in _fields(cls)}:
+    if cls is None or fields.keys() != {field.name for field in _fields(cls)}:
         raise MalformedEvent()
-    obj["at"] = _parse_at(obj["at"])
-    return cls(**obj)
+    return _wire_event(cls, _parse_at(fields["at"]), fields)
 
 
 def decode(data: bytes) -> _EventValue | Rejection:
@@ -421,7 +479,7 @@ def decode(data: bytes) -> _EventValue | Rejection:
         return Rejection.malformed
     try:
         text = data.decode("utf-8", errors="strict")
-        obj = _json.loads(
+        obj: object = _json.loads(
             text, object_pairs_hook=_unique_object, parse_float=_reject_number,
             parse_constant=_reject_number, parse_int=_parse_integer,
         )

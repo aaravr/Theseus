@@ -453,3 +453,49 @@ def test_p12_provider_independence_and_contrast():
     assert decide(renamed, (), CONFIG) == Launch(CODER, 3)
     assert decide(projection(("coder", "ok")), (), CONFIG) == Launch(REVIEWER, 2)
     assert decide(projection(("coder", "timeout")), (), CONFIG) == Launch(CODER, 1)
+
+
+# --- P13 controls container (009-R2, PO-1) --------------------------------
+
+
+class _HostileControls(tuple):
+    """A tuple subclass that hides a pause and records any read."""
+
+    read = False
+
+    def __iter__(self):
+        type(self).read = True
+        return iter(())
+
+    def __len__(self):
+        type(self).read = True
+        return 0
+
+    def __getitem__(self, index):
+        type(self).read = True
+        raise IndexError(index)
+
+
+def test_p13_exact_tuple_pause_holds_at_the_policy_boundary():
+    facts = projection()
+    controls = (PauseRequested(),)
+    for _ in range(2):
+        assert decide(facts, controls, CONFIG) == Wait(WaitReason.z0_pause)
+        assert evaluate(facts, controls, CONFIG).paused is True
+
+
+@pytest.mark.parametrize("function", [evaluate, decide])
+def test_p13_unstable_controls_raise_before_reading(function):
+    facts = projection()
+    generator = (control for control in (PauseRequested(),))
+    iterator = iter((PauseRequested(),))
+    for controls in (generator, iterator, [PauseRequested()]):
+        with pytest.raises(TypeError):
+            function(facts, controls, CONFIG)
+    assert next(generator) == PauseRequested()
+    assert next(iterator) == PauseRequested()
+    _HostileControls.read = False
+    hostile = _HostileControls((PauseRequested(),))
+    with pytest.raises(TypeError):
+        function(facts, hostile, CONFIG)
+    assert _HostileControls.read is False
