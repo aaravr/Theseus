@@ -465,3 +465,22 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 > CO-4, CD-1, PO-2 and RT-3 remain unchanged.
 >
 > No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
+
+### Outcome: diff confirmed; A1 accepted by owner disposition (2026-12-29)
+
+- **Editorial corrections:** `7c55c8a`.
+- **Bounded Codex diff confirmation:** **CONFIRMED**. All five items hold, and no problems were found (`009e-addendum-A1-editorial-diff-confirmation-codex.md`).
+- **Owner acceptance of A1 at `7c55c8a`, recorded as Z0 required:**
+  - The original reviewer verdict **remains CHANGES, with zero blocking findings**.
+  - The two non-blocking findings have been **dispositioned by the owner**.
+  - This is **not** a retrospective reviewer GO, a security waiver or a containment exception.
+  - It supersedes the further comprehensive-GO requirement for A1 only, and does not change the global review policy.
+- **009e implementation authority is now effective** (Z0 item 3). Codex implements; Claude reviews. All constraints are unchanged.
+
+| State | Value |
+|---|---|
+| Brief `df40fd1` | Statically accepted (`7b7d63f`) |
+| **Addendum A1 `7c55c8a`** | **Accepted by owner disposition.** Reviewer verdict CHANGES, 0 blocking. Not a reviewer GO. |
+| Implementation | Authorised; starting (test-first) |
+| Executable verification, admission, merge | None |
+| CO-4, CD-1, PO-2, RT-3 | Unchanged |

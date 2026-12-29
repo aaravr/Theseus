@@ -1,5 +1,5 @@
 ---
-status: blocked (fourth confirmation CHANGES, 0 blocking; no further repair authorised)
+status: accepted-owner-disposition (reviewer verdict CHANGES, 0 blocking; not a reviewer GO)
 amends: docs/increments/009e-runtime-cycle.md at df40fd1c3823ccaa9149c02f655c77fe4a9dbb5b (acceptance recorded at 7b7d63f2c9734bfda93634026cb3545d4d779b68)
 supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 ---
@@ -11,7 +11,13 @@ supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 
 **Precedence:** this addendum is part of the 009e acceptance criteria. Where it differs from the brief, the addendum wins. Everything else in the brief stands unchanged.
 
-**STATUS: BLOCKED, NOT accepted.** The fourth confirmation (`docs/reviews/009e-addendum-A1-b1s1-confirmation-codex.md`, reviewed at `aea8413`) returned CHANGES with no blocking findings. It confirmed the B1 structural requirement and the S1 resolution. It raised one SHOULD-FIX: E12's sentence "for the instrumented inputs, a rejection that happens only after consumption fails the test" overstates the evidence, because `list.__iter__(raw)` bypasses subclass hooks. It also raised a NIT for a duplicate status condition. The text below is preserved as reviewed. Prior status: The third confirmation returned CHANGES (`docs/reviews/009e-addendum-A1-experiment-confirmation-codex.md`, reviewed at `80de533`). Z0 then resolved B1 by an assurance-strategy clarification and directed the S1 correction (§ Owner resolution). This addendum is not part of the 009e acceptance criteria unless the fresh confirmation returns GO. Earlier history: Repair 1 (`94aecb5`) received CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1, B2, S1, N1. Under Z0's reviewer-proposed remediation experiment, a read-only Codex advisory session proposed exact replacement text for those four findings. The operator evaluated the proposals and applied them mechanically (§ Remediation experiment).
+**STATUS: ACCEPTED BY OWNER DISPOSITION at `7c55c8a`** (Z0, 2026-12-29; `docs/reviews/009e-approval-z0.md`, § A1 editorial correction and owner disposition).
+- The original reviewer verdict **remains CHANGES, with zero blocking findings** (`docs/reviews/009e-addendum-A1-b1s1-confirmation-codex.md`).
+- The two non-blocking findings, the E12 overclaim (SHOULD-FIX) and the duplicate status condition (NIT), were **dispositioned by the owner** through editorial corrections. A bounded diff confirmation verified them as applied, with no substantive requirement changed (`docs/reviews/009e-addendum-A1-editorial-diff-confirmation-codex.md`).
+- This is **not** a retrospective reviewer GO, a security waiver or a containment exception.
+- With this acceptance, the addendum is part of the 009e acceptance criteria.
+
+Record of the blocking history follows. The fourth confirmation (`docs/reviews/009e-addendum-A1-b1s1-confirmation-codex.md`, reviewed at `aea8413`) returned CHANGES with no blocking findings. It confirmed the B1 structural requirement and the S1 resolution. It raised one SHOULD-FIX: E12's sentence "for the instrumented inputs, a rejection that happens only after consumption fails the test" overstates the evidence, because `list.__iter__(raw)` bypasses subclass hooks. It also raised a NIT for a duplicate status condition. The text below is preserved as reviewed. Prior status: The third confirmation returned CHANGES (`docs/reviews/009e-addendum-A1-experiment-confirmation-codex.md`, reviewed at `80de533`). Z0 then resolved B1 by an assurance-strategy clarification and directed the S1 correction (§ Owner resolution). This addendum is not part of the 009e acceptance criteria unless the fresh confirmation returns GO. Earlier history: Repair 1 (`94aecb5`) received CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1, B2, S1, N1. Under Z0's reviewer-proposed remediation experiment, a read-only Codex advisory session proposed exact replacement text for those four findings. The operator evaluated the proposals and applied them mechanically (§ Remediation experiment).
 
 **History:** the first version (`8cefdeb`, with wording fixes at `18dcc23`) received CHANGES (`docs/reviews/009e-addendum-A1-confirmation-codex.md`). § Repair map lists where each of its six findings is addressed.
 

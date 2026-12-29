@@ -130,3 +130,19 @@ The operator classified the A1 findings across all four confirmations (A1, repai
 | Codex tokens | 348,420 |
 | Owner interventions / escalations | 7 / 5 |
 | Addendum confirmations | 4, all CHANGES. Blocking per confirmation: 2 → 2 → 1 → 0. |
+
+## 8 · Closure by explicit owner adjudication (Z0, 2026-12-29)
+
+After the fourth confirmation (0 blocking), Z0 **adjudicated the two non-blocking findings**. This is recorded as an owner adjudication after specification convergence, **not** as another repair-budget extension.
+1. The operator made editorial corrections: deleted the overclaim, qualified the counters, and removed the duplicate (`7c55c8a`).
+2. A bounded diff confirmation (8,262 tokens, 15 s) returned CONFIRMED.
+3. The owner accepted the addendum. The reviewer verdict stays CHANGES with 0 blocking, and this is not a reviewer GO.
+
+**Observation:**
+- The editorial correction **deleted** a claim instead of rewording it. It got through first time, under a check narrower than a comprehensive review.
+- Earlier rewordings of assurance claims each produced a new finding.
+
+**Totals at implementation readiness (009e):**
+- 15 Codex sessions and 356,682 tokens;
+- 8 owner interventions and 5 escalations;
+- elapsed time from the first brief commit (2026-12-28T23:44:46Z) to acceptance at about 09:08Z on 2026-12-29: about 9 h 23 min.
