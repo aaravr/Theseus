@@ -623,3 +623,25 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 - **The 11 R1 nits are deferred** as DO-18 to DO-28. DO-22 records a fail-closed departure from the letter of R1 for `object.__new__(Lease)`.
 - **Status:** static GO only. There has been no executable verification, no assurance admission and no merge. RT-3 is **not** executably verified or independently admitted. CO-4, CD-1 and PO-2 are unchanged.
 - **Publication** is authorised by Z0 item 3 on GO, after the required checks. It is recorded under § R1 publication below.
+
+### R1 publication: verification status and outstanding obligations (Z0 item 3)
+
+**Published:**
+- the complete 009e implementation history from `a1c6864` to this record;
+- the original first-pass reviews and acceptance (`85904b9`);
+- the R1 authority, specification, tests, change, gates and review.
+
+The push is an ordinary fast-forward of `feature/009e-runtime-cycle` from `648a7a7`. History was not rewritten.
+
+| Item | Status |
+|---|---|
+| 009e implementation (`b90b049`, `18370d7`) | **Static acceptance** at `85904b9`: GO ×3, first pass, 0 repairs |
+| R1 security hardening (`f900338`, `84a766d`) | **Static acceptance**: GO ×3 (`2b6e535`) |
+| Executable verification (any test run) | **None.** No test has ever been executed. Not authorised before 0A.R |
+| Assurance admission | **None** |
+| Merge into develop or main | **None**; not authorised |
+| RT-3 | Addressed in design by § Configuration boundary. **Not executably verified and not independently admitted** |
+| CO-4, CD-1, PO-2 | Unchanged and open (brief `df67960`) |
+| I1-F1 / containment | Unchanged; no exception |
+| Deferred obligations | DO-01–DO-28 (`docs/increments/009e-deferred-obligations.md`): 4 should-fix and 24 nits. All non-blocking and open |
+| Mailbox incident | `docs/incidents/2026-12-29-mailbox-mcp-connection-failure.md`: open; the fallback client is in use |
