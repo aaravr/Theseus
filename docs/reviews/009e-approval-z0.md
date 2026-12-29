@@ -224,3 +224,71 @@ Z0's message, verbatim:
 | 009e implementation | **Not authorised and not started.** Its condition (GO on the repaired addendum) failed. |
 | Executable verification, assurance admission, merge | None |
 | CO-4, CD-1, PO-2, RT-3 | Unchanged and open |
+
+## A1 reviewer-proposed remediation experiment (Z0, 2026-12-29)
+
+This is a third owner authorisation touching A1. It is **not** a new automatic repair-budget precedent and does **not** change global governance policy. The counters are not reset. Z0's message, verbatim:
+
+> Authorised: one bounded reviewer-proposed remediation experiment for the four outstanding A1 findings.
+>
+> Do not repeat the previous repair process unchanged. The metrics demonstrate a recurring repair-induced specification regression problem.
+>
+> Phase 1 — Remediation proposals
+>
+> Ask Codex, in a read-only advisory session, to propose exact replacement wording and acceptance criteria for B1, B2, S1 and N1.
+>
+> Codex must not modify files.
+>
+> Phase 2 — Independent evaluation and repair
+>
+> Evaluate each proposal independently against the accepted brief, addendum and pinned component contracts.
+>
+> Address the findings as follows:
+>
+> * B1: instrument the outer unsupported container so that attempted iteration or consumption is observable. The test must fail if the implementation touches the container before rejecting it.
+> * B2: simplify or narrow gate rule 4. Do not build an unnecessarily complex arithmetic analyser. Preserve legitimate duration-to-microseconds conversion while retaining explicit controls against prohibited instant-plus-cooldown arithmetic.
+> * S1: correct the binary64 statement. Preserve integer-based digest recomputation without making unsupported precision claims.
+> * N1: correct the classification of unknown_assignment and stale_outcome.
+>
+> Apply only the agreed corrections. Do not introduce unrelated requirements, abstractions or additional gates.
+>
+> Phase 3 — Confirmation
+>
+> Use a fresh Codex session for independent static confirmation across correctness, craftsmanship and security.
+>
+> The confirmation must assess both resolution of the four findings and whether the repair introduced new contradictions.
+>
+> Record the reviewer-proposed remediation process and its independence limitations. Do not classify it as blind review.
+>
+> If CHANGES, stop and escalate. No additional repair is authorised.
+>
+> Phase 4 — Conditional implementation
+>
+> If GO, the previous conditional implementation authorisation remains effective.
+>
+> Codex implements; Claude independently reviews all three dimensions.
+>
+> All previous scope, repair-budget, evidence and containment restrictions remain unchanged.
+>
+> Publication of the repaired addendum and review records is authorised following secret scans, scope checks and exact-SHA reconciliation. Implementation publication remains separately controlled.
+>
+> Phase 5 — Research
+>
+> Record a new research finding, RF-002: repair-induced specification regression and owner-attention bottlenecks.
+>
+> Preserve the observed metrics, including:
+>
+> * 10 of 15 findings attributable to newly written text.
+> * 11 review sessions and 290,053 Codex tokens.
+> * Five owner interventions and three escalations.
+> * Approximately 88% of elapsed time attributable to one owner-authorisation wait.
+>
+> Compare this remediation experiment against the previous repair approach. Record whether it reduces newly introduced defects.
+>
+> Do not change the global governance policy or establish a new automatic repair-budget precedent.
+>
+> CO-4, CD-1, PO-2 and RT-3 remain unchanged.
+>
+> No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
+>
+> Report through the mailbox.
