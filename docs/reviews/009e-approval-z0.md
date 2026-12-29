@@ -311,3 +311,83 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 | **Addendum A1** | **BLOCKED.** Three confirmations, all CHANGES |
 | Implementation, executable verification, admission, merge | None |
 | CO-4, CD-1, PO-2, RT-3 | Unchanged |
+
+## A1 B1/S1 resolution: owner clarification of the required assurance strategy (Z0, 2026-12-29)
+
+**Classification:** this is a clarification of the required **assurance strategy**. It is **not** a security waiver and **not** a containment exception. The assurance limitation is accepted; the production safety requirement is not waived. Counters are not reset, and no precedent is set. Z0's message, verbatim:
+
+> Owner decision: resolve B1 through structural correctness and proportionate assurance, rather than increasingly elaborate test instrumentation.
+>
+> Authorised: one narrowly bounded resolution of B1 and S1, followed by one independent static confirmation.
+>
+> B1
+>
+> Select option (a), with the following mandatory structural requirement:
+>
+> * The exact-type check must be the first operation involving raw, apart from argument binding.
+> * Unsupported types must return the specified ConfigError immediately.
+> * No inspection, iteration, conversion, copying or consumption of raw may occur before or within that rejection path.
+> * Mapping processing occurs only after the exact-type check succeeds.
+>
+> Retain the existing black-box rejection tests and instrumented adversarial inputs.
+>
+> Explicitly acknowledge that these tests cannot observe every possible iteration over exact built-in lists and tuples.
+>
+> Independent source review must confirm the structural requirement, including the absence of intervening operations on the rejection path.
+>
+> Do not introduce line-tracing tests, additional AST gates or generic instrumentation frameworks.
+>
+> The assurance limitation is accepted; the production safety requirement is not waived.
+>
+> S1
+>
+> Use the exact integer maximum of 252,455,616,000,000,000 microseconds.
+>
+> Remove the inaccurate rounded representation and avoid redundant approximations elsewhere in the specification.
+>
+> Preserve the already accepted binary64 reasoning and integer digest requirements.
+>
+> Scope and review
+>
+> No other specification changes are authorised, except directly necessary status and evidence updates.
+>
+> Use one fresh independent static confirmation covering the two resolutions and any consequential regression.
+>
+> Record the owner decision as a clarification of the required assurance strategy, not a security waiver or a containment exception.
+>
+> If CHANGES, stop. No further repair is authorised.
+>
+> Publication
+>
+> Authorised to publish the currently held documentation history and the subsequent resolution and review outcome, regardless of verdict.
+>
+> Use ordinary fast-forward pushes only, following secret scans, scope checks and exact-SHA reconciliation.
+>
+> Preserve every failed verdict and ensure the current status is unambiguous.
+>
+> Conditional implementation
+>
+> If GO, the previous conditional implementation authority becomes effective without another owner intervention.
+>
+> Codex implements; Claude independently reviews correctness, craftsmanship and security.
+>
+> All existing implementation constraints and repair budgets remain unchanged.
+>
+> Implementation publication still requires separate authority.
+>
+> Research
+>
+> Extend RF-002 to distinguish:
+>
+> * Actual specification defects.
+> * Inadequate test coverage.
+> * Properties that cannot be fully observed through black-box testing.
+> * Assurance mechanisms that introduce disproportionate complexity.
+>
+> Record the reviewer-proposed remediation experiment as one trial, not sufficient evidence of general effectiveness.
+>
+> CO-4, CD-1, PO-2 and RT-3 remain unchanged.
+>
+> No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
+>
+> Report through the mailbox.
