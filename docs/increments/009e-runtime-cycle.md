@@ -1,5 +1,5 @@
 ---
-status: brief-review
+status: brief-accepted-static
 coder: codex
 reviewer: claude
 round: 3-extension

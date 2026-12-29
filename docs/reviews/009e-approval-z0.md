@@ -76,3 +76,39 @@ The review requirements:
 "If any reviewer returns CHANGES, stop and escalate. No further repair is authorised."
 
 **Counters (not reset):** brief rounds 1 and 2 both returned CHANGES ×3, and 1 repair has been used (`bfdf73e`). The extension adds round 3, with its repair at the commit that follows this record. It is not a precedent.
+
+## Round 3 outcome: brief statically accepted (implementation NOT authorised)
+
+The repaired brief at `df40fd1` was reviewed by three Codex Goldfish sessions, recorded verbatim (`009e-brief-round3-codex-*.md`). Each was exposed to the round-2 findings, as documented in each record.
+
+1. **Correctness:** the five items are resolved.
+   - **SHOULD-FIX:** the fake's expiry needs an explicit simulated-time qualification. The contract's "finite expiry" holds for a real store; the fake expires only through its hook.
+   - **NIT:** the idempotency wording is broader than the guarantee. A later cycle can legitimately see a *different*, later candidate.
+   - "VERDICT: GO"
+2. **Security:** the five items are resolved.
+   - **NIT:** the idempotency wording, as above.
+   - **NIT:** a release that fails after invalidating the lease doesn't then "end by expiry".
+   - Security B3 (the FP-001 test matrix) is NOT RESOLVED. It was explicitly deferred as a SHOULD-FIX and is not worsened.
+   - "VERDICT: GO"
+3. **Craftsmanship:** the items are resolved.
+   - **NIT:** the file inventory omits `Released`, `NotHeld`, `ConfigSnapshot` and `build`.
+   - **NIT:** a grammatical remnant in step 6.
+   - "VERDICT: GO"
+
+**Open brief notes, carried to implementation:**
+- **BN-1:** the fake's simulated expiry (the correctness SHOULD-FIX).
+- **BN-2:** security B3, the FP-001 denial matrix.
+- **BN-3:** the four NITs.
+
+These are not repaired here, because the extension authorised no repair after round 3. They need Z0's disposition before or within implementation.
+
+**Revisions:**
+
+| Item | Revision |
+|---|---|
+| Brief accepted (static) | `df40fd1` |
+| This record | the commit that follows |
+| Round 1 brief / round 2 brief | `88ce0a0` / `bfdf73e` |
+| Escalation | `5785b60` |
+
+**009e implementation remains unauthorised. Nothing has been pushed since `5785b60`.**
