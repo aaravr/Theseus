@@ -52,4 +52,80 @@ Exposed reviews can't be counted as blind discovery.
 
 ## Implementation
 
-**Not started.** Its authorisation was conditional on addendum GO, and that condition failed. Implementation and review durations: none.
+**Not started.** Its authorisation was conditional on addendum GO, and that condition failed twice (A1 and A1 repair 1). Implementation and review durations: none.
+
+## Addendum A1 repair 1 (second owner-authorised extension)
+
+| Item | Value |
+|---|---|
+| Authority recorded | `f258bab` (08:41Z) |
+| Repair | `94aecb5` (08:42Z), with an operator consistency check table before review |
+| Confirmation | One fresh Codex session covering all three dimensions; 39,566 tokens; 08:43:19Z–08:44:22Z |
+| Verdict | **CHANGES:** B1, B2, S1, N1 |
+| Recorded | `4f2785b` (08:45Z). Addendum **BLOCKED**. |
+
+**Repair effectiveness:**
+- Of the 6 previous findings, the reviewer assessed 3 as resolved (B2, S1, N1), 2 as incomplete (B1, S2) and 1 as partial (N2).
+- The repair introduced **3 new findings** in its own new text:
+  - B2: gate rule 4 versus the brief's digest formula;
+  - S1: the binary64 claim;
+  - N1: the consistency table.
+- **1 finding was carried forward:** B1, as a residual of the previous B1.
+- The operator's pre-review consistency check did not catch either new defect. One of them (N1) is in the consistency table itself.
+
+## Findings introduced by repairs versus carried forward
+
+Only what the review records state is classified. Brief round 1 is not classified, because it had no prior repair.
+
+| Review | Blocking or listed findings | Introduced by the preceding repair | Carried forward (same theme, unresolved or deepened) |
+|---|---|---|---|
+| Brief round 2 (5 blocking) | correctness B2, B6, B8; security B2; craftsmanship B (E10) | 3: correctness B2 (the repaired ownership text contradicts the contract), correctness B8 (new conversion path), craftsmanship E10 fixture (the reviewers' "new findings introduced by the repair") | 2: correctness B6 (start or lease paths), security B2 (RT-3 provenance) |
+| A1 confirmation (6) | B1, B2, S1, S2, N1, N2 | 4 in new addendum text: B2 (A1.3 versus A1.1), S2 (the proposed gate), N1 (inventory versus A1.4), N2 (the JSON claim) | 2: B1 (BN-2 coverage incomplete), S1 (the brief's idempotency wording, BN-3) |
+| A1 repair-1 confirmation (4) | B1, B2, S1, N1 | 3: B2, S1, N1 | 1: B1 |
+
+**Observation:** of 15 findings raised after a repair, 10 were introduced by the repair text itself. Amendments, rather than the original design, are the main source of new defects.
+
+## Attribution by cause (operator classification of the findings above; not a reviewer judgement)
+
+| Cause | Findings |
+|---|---|
+| Contradiction introduced by an amendment | R2 correctness B2; R2 craftsmanship E10; A1 B2, N1; A1r1 B2, N1 |
+| Missing acceptance coverage | A1 B1, S2; A1r1 B1 |
+| Specification ambiguity or overclaim | R2 correctness B6, B8; A1 S1, N2; A1r1 S1 (a factual error) |
+| Architectural defect | R2 security B2 (configuration provenance, which led to the snapshot and rebuild design) |
+
+## Time, sessions, invocations and cost
+
+| Measure | Value | Source |
+|---|---|---|
+| Elapsed, first brief commit (`c54e13e`, 2026-12-28T23:44:46Z) → latest outcome (`4f2785b`, 2026-12-29T08:45:35Z) | 9 h 01 min | Commit timestamps. Brief preparation before the first commit is not measured. |
+| of which, the gap between the A1 escalation (00:46:40Z) and the Z0 repair authority being recorded (08:41:12Z) | 7 h 55 min | Owner latency plus idle. They cannot be separated. |
+| Operator-active windows | 23:44:46Z–00:46:40Z (1 h 02 min, interleaved with 009-R2 and 009d work) and 08:41:12Z–08:45:35Z (4 min) | Commit spans. These are upper bounds, not measured active time. |
+| Reviewer wall time | 333 s in total: R1 84 s, R2 68 s, R3 76 s (three parallel sessions per round), A1 42 s, A1r1 63 s | Evidence `start.txt` |
+| Implementation readiness | **Not reached** | — |
+| Review sessions | 11 Codex: 9 brief (3 rounds × 3 dimensions) and 2 addendum confirmations. Claude Goldfish: 0. | Evidence store |
+| Coding model invocations | 0 (the briefs and addendum are authored by the operator, Claude) | — |
+| Reviewer tokens | 290,053 (Codex "tokens used", 11 sessions) | Evidence logs |
+| Operator (Claude) tokens | **Not available.** Not reliably measured for this session. | — |
+| Estimated cost | **Not estimated.** No reliable per-token price for the Codex sessions, and no operator token count. | — |
+| Owner interventions for 009e | 5: (1) 12-28 items 7–8, preparing the brief; (2) 12-29 decisions, brief to review; (3) the round-3 extension; (4) the addendum with conditional implementation; (5) the A1 repair with publication. A 6th is now required. | `009e-approval-z0.md` |
+| Escalations | 3: brief round 2, A1, A1 repair 1 | — |
+
+## Research observations: sustainability
+
+- **Specification convergence:**
+  - The brief converged after two repairs (14 → 5 → 0 blocking), one of which needed an owner extension.
+  - The pre-implementation addendum has not converged in two confirmations (2 → 2 blocking).
+  - Each repair closed most of its targets but introduced new defects of similar count in its own new text.
+- **Owner-intervention frequency:**
+  - 5 interventions and 3 escalations before any production code, over about 9 h elapsed.
+  - The owner's response latency (about 8 h at the last escalation) dominates elapsed time. Model wall time is under 6 min of review in total.
+- **Economics:**
+  - Review compute is small in tokens (about 290 k) and time.
+  - The binding cost is owner attention per escalation, under a policy that escalates on any CHANGES with no repair budget.
+  - With amendment-introduced defects as the main failure source, a strict CHANGES-stops rule plus single-shot amendments makes convergence depend on getting new text exactly right on the first attempt. Observed: 0 of 2 addendum attempts.
+- **Interpretation limits:**
+  - n = 1 increment, with one author (the operator) and one reviewer provider.
+  - Reviewers were exposed to earlier findings.
+  - The classification by cause is the operator's.
+  - **No static verdict demonstrates runtime correctness.**
