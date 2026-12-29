@@ -599,3 +599,27 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 > No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
 >
 > Report exact SHAs, review verdicts, deferred obligations and publication status through the mailbox.
+
+### Outcome: R1 security remediation STATICALLY ACCEPTED (GO ×3), 2026-12-29
+
+| Step | Revision | Result |
+|---|---|---|
+| Authority recorded (verbatim) | `1fbd8d7` | — |
+| R1 specification; deferred obligations; mailbox incident | `b9c5063` | No change to the port contract (R1.1). Neither DO-03 nor DO-04 is material, so neither is escalated |
+| R1 tests first (Codex) | `84a766d` | `test_cycle_hardening.py`: E13 and E14 |
+| R1 production change (Codex) | `f900338` | `cycle.py` only, +14/−0 |
+| Operator deterministic gates | `6b2c7bf` | 0 findings. Scope is exactly `cycle.py` and the new test file. Everything else is byte-identical to `b90b049` and `18370d7` |
+| Claude Goldfish correctness | `009e-r1-review-claude-correctness.md` | **GO**: 0 blocking, 0 should-fix, 2 nits |
+| Claude Goldfish security | `009e-r1-review-claude-security.md` | **GO**: 0 blocking, 0 should-fix, 3 nits. S1 and S2 are confirmed fixed |
+| Claude Goldfish craftsmanship | `009e-r1-review-claude-craftsmanship.md` | **GO**: 0 blocking, 0 should-fix, 6 nits |
+
+- **All three reviewers confirmed both mandatory obligations by source reading:**
+  - **R1 conformance:**
+    - acquisition is classified before any attribute access and rejected before the `try`, with no release;
+    - the acknowledgement is classified by type, then by field types, before equality;
+    - at all four commit points there is no runner call, no later append, no `StartOk` and no `Ran`, and exactly one release.
+  - **Unchanged E1–E12 behaviour for a conforming store:** no test double in `test_cycle.py` is rejected. R1 adds no `datetime` or `timedelta` expression and no `+` or `-`.
+- **`85904b9` stays the original first-pass static acceptance record.** No history has been rewritten.
+- **The 11 R1 nits are deferred** as DO-18 to DO-28. DO-22 records a fail-closed departure from the letter of R1 for `object.__new__(Lease)`.
+- **Status:** static GO only. There has been no executable verification, no assurance admission and no merge. RT-3 is **not** executably verified or independently admitted. CO-4, CD-1 and PO-2 are unchanged.
+- **Publication** is authorised by Z0 item 3 on GO, after the required checks. It is recorded under § R1 publication below.

@@ -80,3 +80,27 @@ Both go to `009e-remediation-R1-security.md`.
 **Count:** 4 should-fix items (DO-01 to DO-04) and 13 nit entries (DO-05 to DO-17).
 - Round 1 reported 14 nits: correctness 3, security 3 and craftsmanship 8.
 - Correctness NIT-2 is handled in R1, which leaves the 13 nits tracked here.
+
+## Nits from the R1 review round (added after R1 GO, 2026-12-29)
+
+**Source:** the verbatim records `docs/reviews/009e-r1-review-claude-{correctness,security,craftsmanship}.md`. Line numbers refer to `f900338` and `84a766d`.
+
+**Why all of these are deferred:**
+- Each is a NIT in a GO review, and none changes behaviour.
+- No R1 repair is authorised (Z0, item 3).
+
+| ID | Finding | Location | Note |
+|---|---|---|---|
+| DO-18 | Correctness NIT-1: `assert error.type is exception` reads as if it were the main check | `test_cycle_hardening.py:308, 569` | It does rule out subclasses, which craftsmanship lists as a strength |
+| DO-19 | Correctness NIT-2: `malformed_reply` constructs every malformed value on every call | `test_cycle_hardening.py:525–541` | Regression robustness of the test only |
+| DO-20 | Security NIT-1: E13 (c) instruments only `__getattribute__`, not implicit special methods such as `__bool__` | `test_cycle_hardening.py:229–235` | The current code has no such operation (`cycle.py:243–246, 337–340`) |
+| DO-21 | Security NIT-2: `_persist` returns the store's validated object, not the application-built `expected_ack`. A hostile store could mutate it later through `object.__setattr__` | `cycle.py:158`, `:235` | Only affects the `StartOk.anchor` report. No worse than before R1, and the same as the residual FP-001 `object.__setattr__` case. Fix: return `expected_ack` |
+| DO-22 | Security NIT-3: a malformed exact instance, such as `object.__new__(Lease)` with no `epoch`, raises `AttributeError` rather than `TypeError` | `cycle.py:108, 153` | Fail-closed, with no release of the unvalidated value. A departure from the letter of R1.2 (3) and R1.3 (3) for this construction only |
+| DO-23 | Craftsmanship NIT-1: error messages say "int epoch", not "exact int"; "anchor length and head" omits its subject | `cycle.py:109, 154` | Wording only |
+| DO-24 | Craftsmanship NIT-2: `_require_lease` has no "why" comment on its position before the `try` | `cycle.py:107–109, 246, 340` | E13 would catch the call being moved inside the `try` |
+| DO-25 | Craftsmanship NIT-3: the `_persist` docstring was not updated for the acknowledgement check | `cycle.py:143` | Wording only. It must not claim durability (R1.3) |
+| DO-26 | Craftsmanship NIT-4: lease validation is a helper while acknowledgement validation is inline; `_persist` is at cyclomatic 7 of a maximum 8 | `cycle.py:107–109` vs `:151–157` | Extract when the module is next split |
+| DO-27 | Craftsmanship NIT-5: E14 logic for each commit point is spread across five helpers; `append_script` is a positional 3-tuple | `test_cycle_hardening.py:373–402, 432–446, 466–494, 121, 385` | Test readability only |
+| DO-28 | Craftsmanship NIT-6: fixtures duplicated from `test_cycle.py` share names but differ in contract (`appends` arity, `assert_released`, `seed`) | `test_cycle_hardening.py:44–169`; `test_cycle.py:154, 164, 189` | The duplication is required for self-containment (R1.4), but it is undocumented |
+
+**Module headroom.** `cycle.py` has 399 lines (`wc -l`), against the 400-line threshold. The next change to it triggers a §5 cohesion assessment. The craftsmanship reviewer suggests splitting out the storage-boundary group at that point. The correctness reviewer's text gives "exactly 400 lines"; the operator's count is 399 by `wc -l` and `grep -c ""`. Either way the threshold, which applies above 400, is not exceeded.

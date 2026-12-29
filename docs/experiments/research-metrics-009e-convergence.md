@@ -162,3 +162,42 @@ See RF-002 (`docs/research/RF-002-repair-induced-specification-regression.md`).
 - **Observation:** after the expensive specification phase (four addendum confirmations and 7 owner interventions), implementation converged at first pass in about 18 minutes.
 - This is consistent with RF-002's reading that the specification effort front-loaded the defects. It is one increment, and the static GO is **not** runtime correctness: no test has been executed.
 - **Codex totals for 009e:** 15 review and advisory sessions (356,682 tokens) plus 2 implementation sessions (116,901 tokens), **473,583 tokens** in all.
+
+## Security remediation R1 (2026-12-29)
+
+**The first-pass record is preserved.** The original implementation's static acceptance stands as recorded at `85904b9`:
+- GO ×3 on the first pass: correctness, security and craftsmanship;
+- 0 blocking findings;
+- **0 of 1 repair rounds used.**
+
+R1 changes none of these verdicts. It is a separate, owner-prioritised increment.
+
+| Measure | Value | Source |
+|---|---|---|
+| Authority recorded → last R1 review complete | 10:30:59Z → 10:42:42Z, **11 min 43 s** | commits, evidence |
+| Codex tests session (E13, E14) | 10:33:57Z–10:36:07Z (2 min 10 s), 45,382 tokens, 10 test functions (parametrised) | `codex-009e-r1/` |
+| Codex code session | 10:36:37Z–10:38:24Z (1 min 47 s), 55,263 tokens, `cycle.py` +14/−0 | `codex-009e-r1/` |
+| Operator gates | 0 findings | `009e-r1-gates.md` |
+| Claude Goldfish reviews (parallel) | correctness 2 min 31 s, security 2 min 50 s, craftsmanship 2 min 52 s | `goldfish-009e-r1/` |
+| Review cost | USD 2.35 in total (0.79 + 0.80 + 0.76), as reported by the CLI | JSON output |
+| Verdicts | **GO ×3**: 0 blocking, 0 should-fix, 11 nits (2 + 3 + 6) | review records |
+| Repair rounds | none authorised, none needed | — |
+
+**Codex totals for 009e:** 473,583 + 100,645 = **574,228 tokens**.
+
+### Classification of 009e implementation work (Z0 item 5)
+
+| Category | 009e items | Count |
+|---|---|---|
+| First-pass implementation acceptance | `b90b049` and `18370d7`: GO ×3 at `85904b9` | 1 acceptance, 0 repairs |
+| Owner-prioritised security hardening | R1: security S1 (and correctness NIT-2, the same defect) and security S2. Non-blocking should-fix findings, prioritised by Z0 | 2 findings, one increment |
+| Mandatory defect repairs | **None.** No blocking finding was raised against the implementation in round 1 or in R1 | 0 |
+| Deferred craftsmanship obligations | DO-01–DO-04 (should-fix) and DO-05–DO-17 (round-1 nits), plus the R1 review nits DO-18–DO-28 (`009e-deferred-obligations.md`) | 4 + 13 + 11 |
+
+### Static assurance versus demonstrated runtime correctness
+
+Everything above is **static**: reading by independent reviewers, plus AST-only operator gates.
+- **No test has been executed.** That covers all 61 E1–E12 tests and every parametrised E13/E14 case, so none has demonstrably passed or failed.
+- **Hand traces are not runs.** The reviewers' traces of tests against code are evidence of design consistency, not of runtime behaviour.
+- **RT-3 is not executably verified or independently admitted.**
+- Runtime correctness can be demonstrated only by the executable verification at 0A.R, which is not authorised.
