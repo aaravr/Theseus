@@ -2,20 +2,21 @@
 status: brief-review
 coder: codex
 reviewer: claude
-round: 1
+round: 2
 ---
 # 009e · Runtime cycle: ports, fake adapters, durable assignment and outcome handling (uncredited)
 
-**Authority:**
-- **Z0, 2026-12-28, item 7:** "Prepare the smallest possible runtime increment: explicit ports, fake adapters, durable assignment and outcome handling, and the application-level execution cycle." Item 4 places RT-3 at "the appropriate runtime configuration construction and validation boundary".
-- **Z0, 2026-12-29, item 4** (`docs/reviews/009e-approval-z0.md`): the four decisions are approved, with refinements, and the brief goes to independent static review. **Implementation is not authorised yet.**
+**Authority:** Z0, 2026-12-28, items 7 and 8, and Z0, 2026-12-29, items 4 and 6. Both are quoted verbatim in `docs/reviews/009e-approval-z0.md`. **Implementation is not authorised yet.**
 
 **Roles:**
 - **Coder:** Codex.
-- **Reviewer:** Claude, in fresh Goldfish sessions, for **correctness, craftsmanship and security**. The risk is elevated: write-ahead ordering, the recovery rule and the configuration integrity binding.
-- **Bounded policy:** at most two rounds with one repair, for the brief and for the code alike. A second CHANGES escalates to Z0.
+- **Reviewer:** Claude, in fresh Goldfish sessions, for correctness, craftsmanship and security. The risk is elevated.
+- **Brief review:** Codex.
+- **Bounded policy:** at most two rounds with one repair. A second CHANGES escalates to Z0.
 
-**Base:** `feature/009e-runtime-cycle` has taken the integrated remediation, merge `b992627`, through `06dcba6` (merge `27312ed`). It has also taken the 009d bounded confirmation over `b992627` (GO, `cd631b3`) and the PO-2 brief (`df67960`, which leaves the components unchanged). The pinned component revisions are:
+**Round 2.** This revision is the single brief repair after round 1 returned CHANGES on all three dimensions (`docs/reviews/009e-brief-round1-codex-*.md`). § Repair map lists where each finding is addressed.
+
+**Base:** this branch has taken merge `b992627` (via `27312ed`) and the 009d confirmation `cd631b3` (via `42f4619`). The pinned component revisions are:
 
 | Component | Revision | sha256 |
 |---|---|---|
@@ -24,144 +25,239 @@ round: 1
 | `routing/routing.py` | `ad800e1` | `a022e413ee29864b7c265e260183b09c26a17387f58dd03b7225d0d71601197c` |
 | `application/coordinator.py` | `0345af3` | `a2734b099cb0f46293bb3dbf1a22f045ef5fcafc1596ac19d89554362afb6db6` |
 
-- **Later accepted prerequisites:** any accepted prerequisite change that lands later is merged in before implementation starts. One example is PO-2, if it is approved and accepted, which would change `ledger.py`.
-- **Defective revision:** `b61749e` is a defective intermediate revision. It is never a base.
+- **Later accepted prerequisites:** any accepted prerequisite change that lands later is merged in before implementation starts. PO-2 is one example, if approved and accepted. `b61749e` is never a base.
 
-**Standing rules and boundary (Z0):**
-- **No live provider execution, no unattended dispatch and no publication.** There is no subprocess, network, real filesystem, git or credential access.
-- **The only adapters are fakes:** in-memory and scripted.
-- **No real persistence adapter.** This increment defines the persistence contract it needs (§ Persistence contract) and does not implement a real adapter.
-- No agent executes code or tests. 0A.R stays the critical path to executable verification.
-- This is part of the deterministic governance kernel. It adds no Supervisor Agent and no agent roles.
-- **No component changes.** The coordinator's redundant `controls` check stays as it is.
+**Boundary (Z0):**
+- **No live provider execution, no unattended dispatch and no publication.**
+- **No real I/O of any kind:** subprocess, network, filesystem, git or credentials.
+- **Fakes only:** no real persistence adapter.
+- **No component changes:** the 009d redundant `controls` check stays as it is.
+- **Trust assumption:** the application runs in a trusted process. Nothing here defends against arbitrary in-process code.
 
-## Goal
+## Files and rings
 
-Provide one application-level cycle, `AdvanceIncrement`, behind explicit ports, that:
-1. reads the durable log under an exclusive writer lease;
-2. asks `next_step` (009d) what happens next;
-3. **durably records the `Assigned` event before running anything** (write-ahead);
-4. runs the assignment through a runner port;
-5. **durably records its `Outcome`**.
-
-It also needs:
-- **Idempotent recovery** of abandoned assignments.
-- **One runtime configuration boundary (RT-3).**
-
-## Ports (application ring, `typing.Protocol`, no implementation logic)
-
-| Port | Operations | Contract |
+| File | Ring | Holds |
 |---|---|---|
-| `LedgerStore` | `acquire() -> Lease \| Busy`; `read(lease) -> tuple[Record, ...]`; `append(lease, expected: AnchorOk, record: Record) -> AnchorOk \| StoreConflict`; `release(lease) -> None` | See § Persistence contract |
-| `AssignmentRunner` | `run(event: Assigned) -> RunResult(exit_class, verdict)` | Runs one assignment to completion and returns a ledger exit class. It never raises for provider failures. The cycle maps any exception to `crash`. |
-| `Clock` | `now() -> datetime` | Returns exact UTC datetimes. The cycle checks every reading (§ Clock rule). |
-| `ControlSource` | `policy_controls() -> tuple[object, ...]`; `routing_controls() -> tuple[object, ...]` | Z0's pause, resume, grant, return and quarantine inputs, as exact tuples |
+| `drafts/assurance/application/ports.py` | ports | The four `Protocol`s and their shared boundary values: `Lease`, `Busy`, `StoreConflict`, `RunResult` |
+| `drafts/assurance/application/config.py` | application | `load_config`, `digest`, `ConfigError` (RT-3) |
+| `drafts/assurance/application/cycle.py` | application | `start`, `AdvanceIncrement`, the result types and their private helpers |
+| `drafts/assurance/adapters/fakes.py` | adapter | `InMemoryLedgerStore`, `ScriptedRunner`, `SteppingClock`, `StaticControls` |
+| `drafts/assurance/application/tests/test_cycle.py` | tests | E1–E10 |
 
-**Fake adapters** live in `drafts/assurance/adapters/fakes.py` (adapter ring):
-- `InMemoryLedgerStore`. It honours the whole persistence contract, including leases, fencing and conflicts, and has a test hook, `expire(lease)`, that models lease loss.
-- `ScriptedRunner`, which returns results from a literal script, can raise on command, and records every call.
-- `FixedClock` / `SteppingClock` (which can step backwards on command).
-- `StaticControls`.
+**Import allowlist** (E8 probes the four new production files only; the coordinator keeps its own C7):
 
-## Persistence contract (defined now; a real adapter belongs to a later, separately approved increment)
+| File | May import |
+|---|---|
+| `ports.py` | `typing`, `dataclasses`, `datetime`, and the ledger and routing component modules |
+| `config.py` | `typing`, `dataclasses`, `datetime`, `hashlib`, `json`, `policy`, `routing`, `application.coordinator` |
+| `cycle.py` | `typing`, `dataclasses`, `datetime`, `enum`, the four components, `application.ports`, `application.config` |
+| `fakes.py` | `typing`, `dataclasses`, `datetime`, `application.ports`, `ledger` |
 
-A conforming `LedgerStore` must guarantee all of the following. The fake implements them in memory. A real adapter must be shown to meet them before it is admitted.
+Anything else is a finding. That includes `subprocess`, `os`, `sys`, `socket`, `pathlib`, `io`, `open`, `shutil`, `importlib`, any network, http or git module, any provider SDK, and `theseus.coordinator`. `json` is used only for `dumps` of in-memory values.
 
-1. **Append-only.** No operation rewrites, reorders or removes a stored record.
-2. **Atomic, durable append.** A successful `append` is durable before it returns. A failed or interrupted append leaves no partial record visible to any `read`.
-3. **Optimistic concurrency.** `append` succeeds only if the stored log's length and head digest equal `expected`. Otherwise it returns `StoreConflict` and stores nothing.
-4. **Exclusive writer lease with fencing.**
-   - At most one lease is valid per increment at any time.
-   - Each lease carries a strictly increasing epoch.
-   - `append` with a lease that isn't current returns `StoreConflict`. This holds even when `expected` matches, so a revived stale holder can't write.
+## Ports (`ports.py`)
+
+`Lease(epoch: int)` is frozen. `Busy()` and `StoreConflict()` are frozen markers. `RunResult(exit_class: str, verdict: str | None)` is frozen.
+
+| Port | Operations |
+|---|---|
+| `LedgerStore` | `acquire() -> Lease \| Busy`; `read(lease) -> tuple[Record, ...]`; `append(lease, expected: AnchorOk, record: Record) -> AnchorOk \| StoreConflict`; `release(lease) -> None` |
+| `AssignmentRunner` | `run(event: Assigned) -> RunResult`. **Contract:** it never raises for provider or execution failure. Translating such failures into an exit class is the adapter's job, at the adapter boundary. An exception from `run` is a programming error. It propagates (§ Failure contract). |
+| `Clock` | `now() -> datetime` |
+| `ControlSource` | `policy_controls() -> tuple[object, ...]`; `routing_controls() -> tuple[object, ...]` |
+
+## Persistence contract (defined now; a real adapter needs its own approved increment)
+
+A conforming `LedgerStore`, including the fake, guarantees all of the following.
+
+1. **Append-only.** Nothing rewrites, reorders or removes a stored record.
+2. **Fresh, exclusive leases.**
    - `acquire` returns `Busy` while another lease is valid.
-5. **Faithful read.** `read` returns exactly the bytes appended, in order.
-6. **No ambient authority.** The port exposes no path, handle or credential to the application ring.
+   - Otherwise it grants a **new** lease, with an epoch strictly greater than any epoch it has ever granted for this store.
+   - A lease becomes invalid, irrevocably, when it is released or expires.
+3. **A single atomic commit point.** `append(lease, expected, record)` is one indivisible operation relative to `acquire`, expiry, `release` and other appends. It stores `record` **only if** all three hold together at that point:
+   - `lease` is the current valid lease;
+   - the stored length and head equal `expected`;
+   - `record.seq` and `record.prev` extend that head.
 
-Residual risks are recorded, not solved here:
-- With a real runner, a stale holder could still be running a side-effecting assignment after it loses the lease. Fencing stops it from recording, but not from acting.
-- The execution-boundary increment must make lease loss stop the runner, or must establish that the runner is side-effect free.
+   It then returns the new `AnchorOk(length + 1, record.digest)`, and the record is durable before the return. In every other case it returns `StoreConflict`, stores nothing, and leaves no partial record visible to any reader.
+4. **Owner-conditional release.** `release(lease)` invalidates `lease` only if it is the current lease. Releasing a stale lease changes nothing, and so can never invalidate a successor.
+5. **Faithful read.** `read(lease)` returns a new exact tuple of the complete stored `Record`s in order, with their `seq`, `prev`, `payload` bytes and `digest` exactly as appended. A stale lease's read returns the store's current content too; reads are not fenced. The application ring never sees a path, handle or credential.
 
-## Recovery: abandoned versus actively owned
+**Fake test hooks** (adapter ring only):
+- `expire(lease)` models lease loss.
+- `conflict_next()` makes the next append return `StoreConflict`.
 
-An open assignment (`facts.open_assignment` set) is **actively owned** while the lease under which its `Assigned` was appended is still valid. It is **abandoned** only if both of these hold:
-1. the current cycle holds a valid lease from a successful `acquire`;
-2. that lease is not the one under which the open assignment was appended.
+**Residual risk.** With a real runner, a holder whose lease expired during `run` may still be acting. Contract item 3 stops it from *recording* anything, but nothing here stops it from *acting*. The execution-boundary increment must make lease loss stop the runner, or must show the runner has no side effects.
 
-Contract item 4 means the earlier lease has been released or has expired, so no one who holds a valid lease can be running it. A cycle that gets `Busy` does nothing and returns `Held(busy)`. It never recovers.
+## Ownership and recovery
 
-For an abandoned assignment, the cycle appends `Outcome(now, open.assignment, open.provider, "crash", None)`, charging one 009b attempt, and then proceeds. It never re-runs the assignment and never infers success.
-
-**Idempotency** follows from computing recovery only from the durable log:
-- Once the `crash` outcome is stored, the assignment is no longer open. Every later cycle sees nothing to recover, so the charge is made exactly once.
-- A conflicting or fenced recovery append stores nothing and gives `Halted(store_conflict)`. The next cycle re-reads and decides again.
-- Two cycles can't both recover, because only one holds the lease, and the CAS on `expected` serialises appends anyway.
+- **Ownership inference.** By contract item 2, every lease a cycle acquires is fresh. Any `Assigned` already in the log at the cycle's first read was therefore appended under an earlier lease, which is no longer valid. No valid holder can be running it, so an open assignment found at the first read is **abandoned**.
+- **Active ownership.** An assignment is **actively owned** only by the cycle that appended it, under that cycle's own lease, during that same `run_once`. Any other cycle attempting to start meanwhile gets `Busy`, and it does nothing.
+- **No extra metadata.** No lease identity is stored in the ledger, and none is needed.
+- **Recovery.** For an abandoned assignment, the cycle appends `Outcome(now, open.assignment, open.provider, "crash", None)`, built and persisted through § Write procedure. That charges one 009b attempt. It never re-runs the assignment and never infers success.
+- **Idempotency.** Recovery is decided only from the durable log read under a fresh lease.
+  - Once the crash is stored, the assignment is closed, and no later cycle recovers it again.
+  - A recovery append that returns `StoreConflict` stores nothing and gives `Halted(store_conflict)`. A later cycle decides again from what is durable.
+- **Ordering under pause.** Recovery records a fact about the past: an abandoned assignment receives a recorded crash, as Z0 decided. It is **not** dispatch. It therefore happens even while Z0's pause holds dispatch. The pause still prevents any new `Assigned` and any `run`.
 
 ## Clock rule
 
-Every reading of `clock.now()` is checked before it is used. If it is earlier than the latest durable instant (`facts.last_at`, or the instant of the event this cycle has just appended), the cycle returns `Halted(clock_regression)` and appends nothing further. It never clamps, substitutes or normalises time. It checks only exact aware UTC datetimes. Any other value also gives `Halted(clock_regression)`, before it reaches a component.
+`_valid_now(x)` is exactly the routing predicate (`routing.py:155–160`), and it is the stricter of the two components' predicates:
 
-## The cycle (`drafts/assurance/application/cycle.py`)
+```
+type(x) is datetime and x.tzinfo is timezone.utc and 2000 <= x.year <= 9999
+```
 
-`AdvanceIncrement(store, runner, clock, controls, config).run_once() -> CycleResult`:
+- The type is checked first, before any timezone behaviour or comparison.
+- A reading **regresses** if it fails `_valid_now`, or if it is earlier than the latest durable instant (`facts.last_at` of the current local log). Equal is allowed.
+- A regressing reading gives `Halted(clock_regression)` (`StartHalted(clock_regression)` in `start`), and nothing more is appended.
+- **The clock is never clamped, substituted or normalised.**
+- The rule applies to every reading: in `start`, at cycle entry (also used for recovery), and before the outcome.
 
-0. `lease = store.acquire()`. `Busy` gives `Held(busy)`. The lease is released in every return path.
-1. `log = store.read(lease)`. **Configuration binding:** the log's `Started.config_digest` must equal `digest(config)` (§ RT-3). Otherwise `Halted(config_mismatch)`.
-   - **This digest binding is the integrity control.** A frozen Python object is not treated as a security boundary.
-   - An empty log gives `Halted(not_started)`.
-2. `now = clock.now()`, checked by the clock rule.
-3. **Routing history from the durable log.** Each decoded `Outcome` with exit class `quota` or `auth` becomes `CooldownStarted(provider, outcome.at)`. It is merged in time order with `controls.routing_controls()`. This is defined once, here.
-4. **Recovery** of an abandoned assignment, as above. After it, the cycle re-reads the log.
-5. `result = next_step(log, controls.policy_controls(), history, config, now)`. A `Hold` gives `Held(reason)`.
-6. For `Proposed(event)`: `store.append(lease, anchor, record_of(event))`. `StoreConflict` gives `Halted(store_conflict)`, and nothing runs.
-7. `run = runner.run(event)`. An exception gives `crash`. Then `at = clock.now()`, checked by the clock rule, then `store.append` of `Outcome(at, …)`.
-   - A conflict here gives `Halted(store_conflict)`.
-   - A regression here gives `Halted(clock_regression)`.
-   - In both cases the assignment stays open. It becomes abandoned once this lease ends, and a later cycle recovers it.
-8. The return value is `Ran(event, outcome)`.
+## Configuration boundary (RT-3, `config.py`)
 
-**Records are built only through `ledger.append`,** applied to the read log, so ledger validation is never duplicated.
+**External schema.** `load_config(raw: object) -> CoordinatorConfig | ConfigError` requires:
+- `type(raw) is dict`, with **exactly** the keys `attempt_bound`, `failover_bound`, `roster` and `cooldown_seconds`, no more and no fewer;
+- each bound and `cooldown_seconds` to be an exact `int`;
+- `roster` to be an exact `list` whose items are exact `str`.
 
-**One cycle runs at most one assignment.** There is no loop and no scheduler, and unattended dispatch is out of scope.
+All exact-type checks happen before any traversal, so subclasses of `dict`, `list`, `int` or `str` are refused. `roster` is copied **once** into a tuple, after its container check and before its items are checked, and only that tuple is used from then on. No other parsing or normalisation happens. Any shape failure gives `ConfigError(field)`.
 
-## RT-3 · Runtime configuration boundary (`drafts/assurance/application/config.py`)
+**Construction** goes only through `PolicyConfig(attempt_bound, failover_bound)`, `RoutingConfig(roster, timedelta(seconds=cooldown_seconds))` and `CoordinatorConfig(policy, routing)`. Their `ValueError`/`TypeError` becomes `ConfigError(field)`. No domain rule is added here.
 
-`load_config(raw: Mapping[str, object]) -> CoordinatorConfig | ConfigError` is the **only** place where external configuration data becomes typed configuration.
-- It checks the external shapes exactly: keys present, exact `int`/`str`, and a `list` of `str` copied once into a tuple, with the boundary taking a single snapshot (FP-001). Durations take one fixed ISO-8601 form.
-- It builds the configuration **only** through `PolicyConfig`, `RoutingConfig` and `CoordinatorConfig`, whose constructors keep all domain validation. It maps their `ValueError`/`TypeError` to `ConfigError`.
-- It adds **no domain rule**.
+**Digest.** `digest(config: CoordinatorConfig) -> str` raises `TypeError` unless the config is an exact `CoordinatorConfig`. It returns the lowercase hex SHA-256 of these UTF-8 bytes:
 
-`digest(config) -> str` is the SHA-256 of a canonical, fixed-key encoding of the typed values, bound into `Started.config_digest`. `start(store, config, increment, clock)` appends `Started` with that digest, under a lease, and only to an empty log.
+```
+json.dumps({"attempt_bound": A, "cooldown_microseconds": C, "failover_bound": F, "roster": [..]},
+           sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+```
 
-**What RT-3 claims, and what it doesn't:**
-- **It claims** that every configuration a cycle uses was built through the constructors at one boundary, and that it matches what the ledger recorded at start. Any substitution or in-process mutation makes the digest differ, and the cycle halts.
-- **It doesn't claim** that a frozen object can't be mutated, or that the boundary protects against code running in the same process.
+- `C` is the exact integer `(days * 86400 + seconds) * 1_000_000 + microseconds` of the cooldown, so nothing is lost.
+- `roster` keeps roster order.
+- **Literal vector, for E6:** `A=2, F=2, roster=("alpha","beta","gamma")`, a cooldown of 3600 s, gives the bytes `{"attempt_bound":2,"cooldown_microseconds":3600000000,"failover_bound":2,"roster":["alpha","beta","gamma"]}` and the digest `54df53ed7584296bf86f085927db8a2e99d93944a0df97fdb780e9e84d12f518`.
+  - The operator computed this with standard-library `hashlib` over the literal bytes, outside the repository. The bytes can be checked statically. The hash is confirmed only by executable verification.
+
+**What the binding claims, and what it doesn't.**
+- **It claims:** at each binding check, the encoded values of the configuration about to be used equal those recorded in `Started` at start.
+- **It doesn't claim:**
+  - that the configuration was constructed honestly before `start`;
+  - that frozen objects are immutable;
+  - protection against code in the same process changing the config between the check and its use.
+- To keep that last window empty, **no port is called between the final binding check and `next_step`**, and the config isn't used after `next_step`.
 - RT-3 stays an open obligation until 009e is accepted.
 
-## Acceptance tests (written first; static review only)
+## Write procedure (the only way the cycle writes)
+
+`_persist(store, lease, log, anchor, event) -> (log', anchor', facts') | Halted`:
+
+1. `extended = ledger.append(log, event)`. A `ledger.Rejected` gives `Halted(ledger_rejected, reason)`, and nothing is stored. Ledger validation is never duplicated.
+2. Otherwise `(log', facts') = extended`, and `record = log'[-1]`.
+3. `store.append(lease, anchor, record)`. `StoreConflict` gives `Halted(store_conflict)`, and the local state is discarded. On success the result is `(log', anchor', facts')`, which is the basis for any next write in the same cycle.
+
+**The initial state** comes from `log = store.read(lease)`:
+- **FP-001:** `type(log) is tuple` is checked first, before anything inspects it. Otherwise the cycle raises `TypeError`.
+- `ledger.verify_internal(log)` gives `IntegrityOk(length, head)`, so `anchor = AnchorOk(length, head)`. An `IntegrityError` gives `Halted(integrity)`.
+- `facts = ledger.fold(log)`. A `LedgerRejection` gives `Halted(integrity)`.
+- The **same** tuple object is passed to `verify_internal`, `fold`, `append` and `next_step`. The ledger checks each record's exact shape.
+
+## Results
+
+- `StartResult = StartOk(anchor) | StartHalted(reason)`, where `reason` is one of `busy`, `not_empty`, `clock_regression`, `store_conflict` or `ledger_rejected`.
+- `CycleResult` is one of:
+  - `Ran(assigned, outcome, recovered)`;
+  - `Held(reason, recovered)`, where `reason` is the 009d `Hold.reason`;
+  - `BusyResult()`;
+  - `Halted(reason, detail)`.
+- `recovered` is the stored crash `Outcome`, or `None`.
+- `HaltReason` is one of `not_started`, `config_mismatch`, `clock_regression`, `store_conflict`, `ledger_rejected` or `integrity`. `detail` carries the ledger `Rejection` or `None`.
+- `Ran` is returned **only** after the outcome append was acknowledged.
+
+## `start(store, config, increment, clock) -> StartResult`
+
+1. `acquire`. `Busy` gives `StartHalted(busy)`.
+2. `read` with the FP-001 check. A non-empty log gives `not_empty`.
+3. `now`, checked by the clock rule.
+4. `_persist` of `Started(now, increment, digest(config))` against `AnchorOk(0, GENESIS)`.
+5. `release`.
+
+`config` must be an exact `CoordinatorConfig`, and `digest` enforces that. Constructor-only provenance follows, because each nested config validates in `__post_init__` and `CoordinatorConfig` refuses subclasses.
+
+## The cycle: `AdvanceIncrement(store, runner, clock, controls, config).run_once() -> CycleResult`
+
+The numbered list fixes **orchestration order**.
+- `run_once` keeps lease ownership and the high-level sequence visible, in a `try/finally` that releases every successfully acquired lease.
+- The work is done by cohesive private helpers that keep within baseline §5: `_load`, `_snapshot_controls`, `_check_binding`, `_recover`, `_history`, `_persist` and `_complete`.
+- No `Busy` value is ever released.
+
+1. **Acquire.** `lease = store.acquire()`. `Busy` gives `BusyResult()`. Nothing is read or appended.
+2. **Load** (§ Write procedure). An empty log gives `Halted(not_started)`.
+3. **Snapshot controls, before any write.** `pc = controls.policy_controls()` and `rc = controls.routing_controls()`. Each must be an exact tuple, checked before it is inspected, or the cycle raises `TypeError`. Nothing has been appended at this point. These two snapshot objects are the only control values used in the cycle.
+4. **First binding check.** `Started.config_digest` (from `facts.config_digest`) must equal `digest(config)`. Otherwise `Halted(config_mismatch)`.
+5. **Clock.** `now = clock.now()`, checked by the clock rule.
+6. **Recovery.** If `facts.open_assignment` is set, it is abandoned (§ Ownership). `_persist` its crash `Outcome` at `now`, and set `recovered` to it. Steps 7–11 then use the extended `(log', anchor', facts')`, never the initial read.
+7. **History** (`_history(log, rc)`):
+   - Each ledger `Outcome` with exit class `quota` or `auth` gives `CooldownStarted(provider, outcome.at)`, in ledger order. These are the derived entries.
+   - They are **merged** with `rc` by a stable two-way merge that **never reorders either source**.
+   - At equal instants, derived entries come first, so a `ProviderReturned` at the same instant as a cooldown is applied after it.
+   - To read an `rc` element's instant, the merge requires `type(e)` to be exactly one of `CooldownStarted`, `ProviderReturned` or `Quarantined`, and `_valid_now(e.at)`. If an element fails, the merge stops interleaving and appends that element and every later `rc` element unchanged, in source order. The router then rejects them with its own reason.
+   - A decreasing `rc` is never sorted, so the router still sees it as a regression.
+   - The result is an exact tuple. Provider, range, regression and stale-return validation stay entirely with `routing.choose`.
+8. **Final binding check, then decide.** Repeat step 4. Then `next_step(log, pc, history, config, now)`, with no port call in between. A `Hold` gives `Held(hold.reason, recovered)`. A pause therefore holds here, after any recovery.
+9. **Write-ahead.** `_persist` the proposed `Assigned`. Any `Halted` returns before `run`.
+10. **Run.** `result = runner.run(assigned)`. It is not caught (§ Failure contract).
+11. **Complete** (`_complete`):
+    - `at = clock.now()`, checked by the clock rule against the `Assigned` just stored.
+    - `_persist` `Outcome(at, assigned.assignment, assigned.provider, result.exit_class, result.verdict)`.
+    - `Halted(store_conflict)`, `Halted(clock_regression)` or `Halted(ledger_rejected, reason)` record nothing. This last case covers an invalid runner result, such as reviewer `ok` without a verdict.
+12. Return `Ran(assigned, outcome, recovered)`.
+
+**One cycle runs at most one assignment.** There is no loop and no scheduler.
+
+## Failure contract
+
+- After a halt at step 11, or an exception from `run`, the failing cycle records no outcome. It releases its lease and returns or propagates.
+- Whether the assignment is still open is decided only by the durable state that a later cycle reads under a fresh lease. If a successor already recovered it while this cycle's lease was expired, it is closed. Otherwise it is abandoned, and the next cycle recovers it as `crash`.
+- That is fail-closed: an execution failure is never silently turned into success, and an unexpected application defect is not mistaken for an execution failure.
+
+## Acceptance tests (`test_cycle.py`, written first; static review only)
+
+The shared fixture is the E6 literal config: `A=2, F=2`, roster `alpha, beta, gamma`, cooldown 1 h, `T = 2026-12-28 12:00 UTC`. Every expected store content and runner call log is a literal.
 
 | Test | Positive control | Denial |
 |---|---|---|
-| E1 lifecycle with fakes | `start`, then cycles: coder `ok` → reviewer `GO` → `Held(Done)`. The store holds the exact literal event sequence. | A runner that is never called for a held cycle. The call log is literal. |
-| E2 write-ahead | `Assigned` is in the store before `runner.run` is called; the runner's call records the store length it saw | A store that conflicts on the first append → `Halted(store_conflict)` and no runner call |
-| E3 recovery | A log ending in an open `Assigned` from an expired lease → the next cycle appends `crash` once, then proceeds per policy (attempt charged) | It never re-runs that assignment and never records `ok` |
-| E4 runner failure | The runner raises → `Outcome(crash)` | A conflict on the outcome append → `Halted`, and E3 recovery on a later cycle |
-| E5 cooldown ingestion | Coder `quota` from `alpha` at `T` → the next cycle routes `beta`, and at `T + cooldown` routes `alpha` | A return control before the cooldown restores `alpha` early. No cooldown is derived from `timeout`. |
-| E6 config binding (RT-3) | `load_config` of a literal mapping → an exact `CoordinatorConfig`, and its digest is a literal | A changed roster or bound after start → `Halted(config_mismatch)`. Bad shapes → `ConfigError`, and constructor errors are mapped, not reimplemented. |
-| E7 controls | A Z0 pause from `ControlSource` → `Held(Wait(z0_pause))` with no append and no run | Non-tuple controls from a fake source → `TypeError`, and nothing is appended |
-| E8 boundaries | An AST probe: application imports only components and `typing`; adapters import only the application's ports and components | It flags `subprocess`, `os`, `socket`, `pathlib` I/O, `open(`, provider SDKs, `theseus.coordinator`, and any network or git module |
-| E9 ownership and idempotency | A cycle holding a valid lease over an open assignment written under that same lease does not recover it. Two successive recovering cycles store exactly one `crash`. | `Busy` → `Held(busy)` with no read-modify and no append. A stale (expired) lease's append → `StoreConflict`, even with a matching `expected`. |
-| E10 clock regression | A clock equal to `last_at` proceeds | A clock before `last_at` at step 2, or before `Assigned.at` at step 7 → `Halted(clock_regression)` with nothing further appended. A naive or non-datetime reading → the same. |
+| E1 lifecycle | `start` → coder `alpha` `ok` → reviewer `beta` `ok`/`GO` → `Held(Done)`. The literal store sequence is asserted. | A held cycle doesn't call the runner, and its call log is unchanged |
+| E2 write-ahead | The runner sees the store already holding exactly the stored `Assigned` (it asserts the record, not only the length) | `conflict_next()` before the assignment append → `Halted(store_conflict)`, with no runner call and the store unchanged |
+| E3 recovery and budget | A log ending in an open `Assigned` from an expired lease; `A=2` → one `crash` is stored, then a retry `Assigned` for the same step, as a literal sequence; `A=1` → one `crash`, then `Held(Blocked(attempt_exhausted))` with no new `Assigned` | It never re-runs the recovered assignment and never stores `ok` for it |
+| E4 runner failure | A `RunResult("crash", None)` is stored | A raising runner propagates. Nothing is stored for the assignment, the lease is released, and the next cycle recovers it once (E3) |
+| E5 cooldown ingestion | Separate seeded logs for `quota` and `auth` from `alpha` at `T`, with `F=2` and the step still a coder retry → route `beta` at `T + 59 min`, and `alpha` at `T + 1 h` (inclusive expiry) | `timeout` derives no cooldown. A `ProviderReturned("alpha", T)` in `rc` at the same instant is applied after the derived cooldown and restores `alpha`. A decreasing `rc` → the router's own `time_regression`, unsorted. |
+| E6 RT-3 | `load_config` of the literal dict → an exact config whose `digest` equals the literal vector | A changed roster or bound after start → `Halted(config_mismatch)` at step 4. Extra or missing key, a `bool` or `int` subclass bound, a `tuple` roster, a `list` subclass → `ConfigError`. A cooldown of 0 → a mapped `ConfigError` from `RoutingConfig`. |
+| E7 controls | A pause in `pc` with no open assignment → `Held(Wait(z0_pause), None)`, with no append and no run | Separate fixtures: (a) a generator, an iterator, a list or an instrumented tuple subclass as `pc` or `rc` → `TypeError`, with nothing appended, each shown unread or unconsumed, including with an open assignment present; (b) a pause with an abandoned assignment → the crash is stored, then `Held(Wait(z0_pause), crash)`, with no run |
+| E8 boundaries | An AST probe of the four new files against the allowlist | Synthetic sources that import each forbidden module, or call `open`, are flagged |
+| E9 ownership | Cycle A's runner, during `run`, starts cycle B → `BusyResult()`, and B reads and appends nothing | `expire(A)` during A's run; B recovers A's assignment once; A's outcome append → `StoreConflict` → `Halted`, with exactly one `crash` stored. A's stale `release` after B acquired leaves B able to append. `conflict_next()` on a recovery append → `Halted`, then the next cycle stores exactly one `crash`. |
+| E10 clock | A reading equal to `last_at` proceeds | Earlier than `last_at` at step 5, or earlier than `Assigned.at` at step 11, in `start` → the clock-regression result, with nothing further stored. Naive, a `datetime` subclass, `timezone(timedelta(0), "Z")`, a custom `tzinfo`, year 1999 → the same. |
 
 ## Out of scope
 
-- Real file or database stores, real provider runners, CLI and entry point, scheduling and loops, publication, the Supervisor Agent, and multi-agent roles.
-- Component changes, including removal of the 009d redundant check.
-- PO-2 and CO-4.
+Real stores and runners, CLI, scheduling and loops, publication, the Supervisor Agent, multi-agent roles, component changes (including the redundant 009d check), PO-2 and CO-4.
 
-## Z0 decisions (2026-12-29), incorporated
+## Repair map (round 1 → round 2)
 
-1. **Roles:** Codex implements. Claude reviews correctness, craftsmanship and security.
-2. **Real store adapter:** deferred. The persistence contract is defined above.
-3. **Recovery:** an abandoned open assignment records a crash. The recovery is idempotent and the abandonment conditions are explicit.
-4. **Clock:** a regression gives `Halted(clock_regression)`, with no clamping or normalisation.
+| Finding(s) | Where addressed |
+|---|---|
+| Correctness B1; security S2; craftsmanship B3 (transaction, `record_of`, anchors, rejection) | § Write procedure; § Results |
+| Correctness B2; craftsmanship S2; security B1 (ownership, E9 reachability, atomic fencing, stale release) | Persistence contract items 2–4; § Ownership; E9 |
+| Correctness B3; security S3; craftsmanship B4 (merge contract, ties, malformed elements) | Cycle step 7; E5 |
+| Correctness B4; security B3 (controls before writes; FP-001 at the store and controls) | Cycle steps 2–3; § Write procedure; E7 |
+| Correctness B5; security B2; craftsmanship B2 (RT-3 schema, encoding, vector, claim) | § Configuration boundary; cycle steps 4 and 8; E6 |
+| Correctness B6 (start and failure paths, invalid runner result) | § `start`; § Results; cycle step 11; § Failure contract |
+| Correctness B7; security S4; craftsmanship B1 (E8 allowlist) | § Files and rings; E8 |
+| Correctness S1; security S1 (exact clock predicate) | § Clock rule; E10 |
+| Correctness S2 (recovery and budget evidence) | E3; E9 |
+| Correctness S3 (cooldown fixture isolation) | E5 |
+| Correctness S4 (conflict postconditions) | § Failure contract |
+| Craftsmanship S1 (`run_once` decomposition) | § The cycle, preamble |
+| Craftsmanship S3 (runner exception contract) | `AssignmentRunner` contract; step 10; § Failure contract; E4 |
+| Correctness N1 (lease cleanup), N2 (record fidelity) | Cycle preamble; contract item 5 |
+| Craftsmanship N1 (ports module) | § Files and rings |
+| Security N1; craftsmanship N2 (items 7–8 provenance) | `009e-approval-z0.md` now quotes items 7–8 |
