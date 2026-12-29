@@ -145,4 +145,4 @@ After the fourth confirmation (0 blocking), Z0 **adjudicated the two non-blockin
 **Totals at implementation readiness (009e):**
 - 15 Codex sessions and 356,682 tokens;
 - 8 owner interventions and 5 escalations;
-- elapsed time from the first brief commit (2026-12-28T23:44:46Z) to acceptance at about 09:08Z on 2026-12-29: about 9 h 23 min.
+- elapsed time from the first brief commit (2026-12-28T23:44:46Z) to the acceptance commit (`6dcde58`, 2026-12-29T09:07:12Z): 9 h 22 min.
