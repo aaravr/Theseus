@@ -138,4 +138,12 @@ These are unchanged from revision 1 and remain open as round-1 S4:
 | Round | Reviewer | Revision | Verdict |
 |---|---|---|---|
 | 1 | Codex | `b8b73e7` | CHANGES (B1–B3 blocking; S1–S4; N1) |
-| 2 (B1–B3 repair) | Codex confirmation, pending | this revision | — |
+| 2 (B1–B3 repair) | Codex | `49939dc` | CHANGES (B2.1, B2.2 blocking, repair-induced; S5, S6; N2) |
+
+**Round 2 outcome (appended 2026-12-29):** Codex, `docs/reviews/branch-protection-round2-codex.md`. Verdict **CHANGES**.
+- B1 and B3 are resolved. B2 is partly resolved.
+- Two new blocking findings were introduced by the repair:
+  - **B2.1:** the activation prerequisite asks for a read-back that cannot exist while the branches are unprotected;
+  - **B2.2:** the recovery sequence can restore a mistaken configuration, and it has no restoration requirement when the recovery merge fails.
+- Should-fix: S5 (Tier 2 recovery under the §2a fallback) and S6 (the incident cited as current credential reachability). Nit: N2.
+- The work stops and is escalated to Z0. **This proposal is not accepted.** No settings were applied and nothing was published.
