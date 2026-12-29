@@ -35,3 +35,9 @@ Use GitHub → Settings → Branches → Add rule, once for `main` and once for 
 - leave "Allow force pushes" and "Allow deletions" unticked.
 
 Read back the result with `gh api repos/<owner>/<repo>/branches/<branch>/protection`.
+
+## Review status (appended 2026-12-29)
+
+**Independent review:** Codex, `docs/reviews/branch-protection-round1-codex.md`. Verdict **CHANGES**: 3 blocking (B1 bypass controls; B2 emergency recovery and owner access; B3 activation criterion for required checks), 4 should-fix and 1 nit.
+
+**This proposal is not accepted.** Z0 authorised review only, with no repair and no settings applied. A required pull request is not independent assurance.
