@@ -29,3 +29,22 @@
 7. **Wording of R2, R3 and R14:** narrower or broader than their sources (accuracy S1–S3).
 
 **Operator fact check, readiness S6.** On `develop` at `0ba2cd7`, `docs/incidents/2026-12-25-gate-escape.md` and `docs/increments/008-isolation-boundary.md` exist. The `docs/hygiene/` files exist only on this branch. The relative links therefore resolve when this branch is merged into `develop`.
+
+## Bounded repair (Z0, 2026-12-29, `z0-authority-2026-12-29-repairs.md` item 1)
+
+| Step | Record | Result |
+|---|---|---|
+| Replacement text proposed (Claude Goldfish, no verdict) | `wp1-repair-proposal-claude.md` (`a37e2cb`) | 9 of 9 quoted source passages found by the operator's mechanical check. USD 0.4310 |
+| Repair implemented (Codex, read-only; 13,485 tokens) | `658238e`; `wp1-repair-notes-codex.md` | R13 removed. Test-first, the no-weakening rule and craftsmanship restored verbatim from the proposal. `OPERATING.md` +6/−2. `README.md` unchanged |
+| Independent confirmation (Claude Goldfish: accuracy, safety, readiness) | `docs/reviews/wp1-operating-repair-confirmation-claude.md` | **GO**: 0 blocking, 0 should-fix, 3 nits. USD 0.4585 |
+
+**Outcome:** the WP1 operating-instruction correction is statically confirmed at `658238e`. The round-1 CHANGES verdict stands unchanged in the record.
+
+**Still open, for owner disposition** (not part of the repair scope):
+- round-1 safety S1, S2, S4, S5;
+- round-1 accuracy S1–S3 and S5 (including "increment status accurate", and trailers stated as required);
+- round-1 readiness S1–S6;
+- confirmation nits N1–N3.
+  - N1: the no-weakening rule keeps its original `make check` purpose clause.
+
+Publication is conditionally authorised (Z0 item 5). It is not merge authorisation.
