@@ -144,3 +144,21 @@ See RF-002 (`docs/research/RF-002-repair-induced-specification-regression.md`).
 - Running totals: 14 Codex sessions, 348,420 tokens, 7 owner interventions, 5 escalations.
 - Blocking per addendum confirmation: 2 → 2 → 1 → 0.
 - See RF-002 § 7.
+
+## Implementation (2026-12-29)
+
+| Measure | Value | Source |
+|---|---|---|
+| Assignment → last review complete | 09:08:31Z → 09:26:45Z, **18 min 14 s** | commits, evidence |
+| Codex tests session | 09:08:52Z–09:14:45Z (5 min 53 s), 59,205 tokens, 61 tests | `codex-009e-impl-tests/` |
+| Codex code session | 09:15:21Z–09:17:53Z (2 min 32 s), 57,696 tokens, 4 files (798 lines) | `codex-009e-impl-code/` |
+| Operator gates | 0 findings | `gate-009e-code-r1/` |
+| Claude Goldfish reviews (parallel) | correctness 6 min 24 s, security 4 min 58 s, craftsmanship 4 min 21 s | `goldfish-009e-code-r1/` |
+| Review cost | USD 4.83 in total (1.80 + 1.46 + 1.57), as reported by the CLI's `total_cost_usd` | JSON output |
+| Verdicts | **GO ×3 on the first pass**: 0 blocking, 6 should-fix, 14 nits | review records |
+| Repair rounds used | 0 of 1 | — |
+| Deterministic gate findings vs reviewer findings | Gate 0. Reviewers: 0 blocking. All 20 non-blocking findings are outside what the gate checks: type-checker narrowing, unchecked adapter replies, tuple naming, test coverage, docstrings. | — |
+
+- **Observation:** after the expensive specification phase (four addendum confirmations and 7 owner interventions), implementation converged at first pass in about 18 minutes.
+- This is consistent with RF-002's reading that the specification effort front-loaded the defects. It is one increment, and the static GO is **not** runtime correctness: no test has been executed.
+- **Codex totals for 009e:** 15 review and advisory sessions (356,682 tokens) plus 2 implementation sessions (116,901 tokens), **473,583 tokens** in all.

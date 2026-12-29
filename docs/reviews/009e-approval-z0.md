@@ -484,3 +484,30 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 | Implementation | Authorised; starting (test-first) |
 | Executable verification, admission, merge | None |
 | CO-4, CD-1, PO-2, RT-3 | Unchanged |
+
+## 009e implementation: STATIC ACCEPTANCE across all three dimensions (2026-12-29); STOPPED per Z0
+
+| Step | Revision | Result |
+|---|---|---|
+| Assignment (exact inputs) | `a1c6864` | brief `df40fd1`, addendum `7c55c8a`, components pinned |
+| Tests first (Codex) | `18370d7` | `test_cycle.py`, E1–E12 |
+| Production code (Codex) | `b90b049` | `ports.py`, `config.py`, `cycle.py`, `adapters/fakes.py` |
+| Operator deterministic gates | `06365ac` | 0 findings (AST only, self-tested) |
+| Claude Goldfish correctness | `009e-code-round1-claude-correctness.md` | **GO**: 0 blocking, 0 should-fix, 3 nits |
+| Claude Goldfish security | `009e-code-round1-claude-security.md` | **GO**: 0 blocking, 2 should-fix, 3 nits |
+| Claude Goldfish craftsmanship | `009e-code-round1-claude-craftsmanship.md` | **GO**: 0 blocking, 4 should-fix, 8 nits |
+
+- **First-pass static acceptance.** 0 of the 1 authorised repair rounds were used.
+- **The mandatory source reviews were confirmed by all three reviewers:**
+  - A1.3 structural requirement: `config.py:74–79`;
+  - A1.5 timestamp-arithmetic inventory: no duration is added to or subtracted from an instant.
+- **Per Z0's stop conditions, the work stops here.** The non-blocking findings are **not repaired**; they are left for Z0's disposition. The most material are:
+  - **security S1:** `_persist` treats any non-`StoreConflict` reply as an acknowledgement (`cycle.py:143–146`);
+  - **security S2:** the `acquire` result is not checked to be a `Lease`;
+  - **craftsmanship S1:** the `type(x) is C` narrowing idiom and static type checkers (`@final`);
+  - **craftsmanship S2:** `_State` is a positional 3-tuple;
+  - **craftsmanship S3:** `StartReason` is a `Literal` while `HaltReason` is an `Enum`;
+  - **craftsmanship S4:** the `_policy_error` oracle is untested.
+- **Status:** static GO only. **No** executable verification (the tests have never been run), **no** assurance admission, **no** merge.
+- The implementation is **not published**. It needs separate authority, and the review records share the branch with it, so they are not published either.
+- RT-3 stays open until 009e is accepted. CO-4, CD-1 and PO-2 are unchanged.
