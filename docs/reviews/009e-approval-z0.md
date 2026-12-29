@@ -205,3 +205,22 @@ Z0's message, verbatim:
 > No candidate execution, executable tests, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
 >
 > Report the outcome through the mailbox. If implementation proceeds, stop at static acceptance or exhaustion of the authorised repair budget.
+
+### Outcome of the A1 repair: CHANGES, BLOCKED (2026-12-29)
+
+- **Repair 1:** `94aecb5`, which follows the authority record `f258bab`. The operator ran its bounded consistency check before review, and the check table is part of the addendum.
+- **Fresh Codex confirmation, one session, all three dimensions:** **CHANGES**. Recorded verbatim in `009e-addendum-A1-repair1-confirmation-codex.md`.
+  - **BLOCKING B1:** E12 (e) and (f) instrument the pair elements, not the iteration over the outer exact `list` or `tuple`. An implementation that iterates without unpacking would pass undetected.
+  - **BLOCKING B2:** E8 gate rule 4 rejects the brief's own digest expression, `(days*86400 + seconds)*1_000_000 + microseconds`, because rule 4 does not allow a sum inside a product.
+  - **SHOULD-FIX S1:** the binary64 claim is mathematically wrong for this domain. Every permitted C is a multiple of 64 below 2⁵⁸, so binary64 holds it exactly. The exact-integer rule itself is sound.
+  - **NIT N1:** the consistency table groups `unknown_assignment` with `stale_outcome`.
+  - **Assessed as resolved:** previous B2 (release failure), S1 (committed closure) and N1 (inventory). The cooldown bound is preserved and safe. E6 (m) and E9 (g) are consistent with the components. No scope expansion.
+- **Per Z0, the work stops here.** No further repair is authorised. Text of the reviewed revision `94aecb5` has not been corrected (only its status header changed).
+
+| State | Value |
+|---|---|
+| Brief `df40fd1` | Statically accepted (`7b7d63f`), unchanged |
+| **Addendum A1** | **BLOCKED, not accepted.** Two confirmations, both CHANGES (`7f30b51`, then this record) |
+| 009e implementation | **Not authorised and not started.** Its condition (GO on the repaired addendum) failed. |
+| Executable verification, assurance admission, merge | None |
+| CO-4, CD-1, PO-2, RT-3 | Unchanged and open |

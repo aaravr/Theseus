@@ -1,5 +1,5 @@
 ---
-status: repair-1-proposed
+status: blocked (repair-1 confirmation CHANGES, escalated; no further repair authorised)
 amends: docs/increments/009e-runtime-cycle.md at df40fd1c3823ccaa9149c02f655c77fe4a9dbb5b (acceptance recorded at 7b7d63f2c9734bfda93634026cb3545d4d779b68)
 supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 ---
@@ -10,6 +10,8 @@ supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 - Z0, 2026-12-29 (repair): "one bounded repair of A1 (18dcc23), followed by one fresh independent Codex confirmation … Address all six outstanding findings … Preserve the confirmed cooldown bound of 252,455,616,000 seconds and all previously accepted architectural decisions." Both are quoted in `docs/reviews/009e-approval-z0.md`. This repair is an explicit owner-authorised budget extension. The counters are not reset, and a CHANGES stops the work.
 
 **Precedence:** this addendum is part of the 009e acceptance criteria. Where it differs from the brief, the addendum wins. Everything else in the brief stands unchanged.
+
+**STATUS: BLOCKED. This addendum is NOT accepted, and it is not part of the 009e acceptance criteria unless it is later accepted.** Repair 1's confirmation returned CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1 (E12 (e)/(f) do not detect outer-container iteration), B2 (gate rule 4 rejects the brief's digest formula), S1 (the binary64 claim is wrong: every permitted C is a multiple of 64 below 2⁵⁸, so it is exact in binary64), N1 (`unknown_assignment` grouping in the consistency table). The text below is preserved as reviewed at `94aecb5`, without correction.
 
 **History:** the first version (`8cefdeb`, with wording fixes at `18dcc23`) received CHANGES (`docs/reviews/009e-addendum-A1-confirmation-codex.md`). § Repair map lists where each of its six findings is addressed.
 
