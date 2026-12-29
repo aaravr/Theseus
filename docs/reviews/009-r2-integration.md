@@ -32,3 +32,31 @@
   - CO-4 and PO-2 need Z0's disposition.
 
 Executable verification and admission are pending for every component. All acceptance is static.
+
+## 009d confirmation result (Z0, 2026-12-29, item 1)
+
+One bounded Codex Goldfish confirmation (`009d-confirmation-b992627-codex.md`) found that the 009d contract and C1–C8 still hold, unchanged, over `b992627`. "VERDICT: GO". The redundant controls check was confirmed harmless, and it stays.
+- **NIT N1** is new as obligation **CD-1**: the `next_step` docstring (`coordinator.py:84–88`) still says the policy doesn't check its controls container, which R2-A has since made false. This is documentation drift with no behavioural consequence. It is deferred, because a coordinator change needs separate approval.
+
+## Reconciliation of acceptance evidence against current revisions
+
+The operator compared git blob identity between the reviewed revision and both `b992627` and the branch head, for each file.
+
+| Acceptance record | Reviewed at | Current blob | Status |
+|---|---|---|---|
+| 009b (`670a044`) | `policy.py` at `5188be0` | superseded by `6f4668e` | Its scope is re-covered by R2-A (`d60f1d2`, reviewed at `6f4668e`). P1–P12 are unchanged: the test file before P13 equals `5188be0`. |
+| 009a-R (`0ee95d3`) | `ledger.py` at `222bb3b` | superseded by `959c8b8` | Its scope is re-covered by R2-B (`a4f3a24`, reviewed at `959c8b8`). `test_ledger.py` and `test_ledger_remediation.py` are unchanged since `222bb3b`. |
+| 009c (`f8d063f`) | `routing.py` at `bf96cab` | superseded by `ad800e1` | Its scope is re-covered by R2-C (`3b27c32`, reviewed at `ad800e1`). The tests before R2-C equal `bf96cab`. |
+| R2-A, R2-B, R2-C | `6f4668e`, `e5f81eb`, `959c8b8`, `3f59419`, `ad800e1`, `b9f8d78` | identical | Current |
+| 009d (`f34b64f`) | `coordinator.py` `0345af3`; tests at `0345af3` | identical | Current. Its composition over the remediated components is confirmed by this confirmation. |
+
+**The defective revision:** `b61749e` is a defective intermediate revision. It is not independently admissible, and no acceptance record refers to it.
+
+## Obligation dispositions (Z0, 2026-12-29, item 2)
+
+| Obligation | Disposition |
+|---|---|
+| CO-4 (keyword construction in `_wire_event`) | **Deferred, non-blocking craftsmanship.** There is no correctness dependency: the 009d confirmation found the positional order matches the declarations (`ledger.py:32–54`, `:423–492`), and a future reorder fails closed. |
+| PO-2 (repeated reads of the `Facts` collections) | Z0 prefers enforcing immutable tuples at the `Facts` construction boundary. A **separate scoped brief** has been prepared (`docs/increments/009-po2-facts-contract.md`). No implementation is authorised. |
+| RT-3 | **Open, explicit.** It is carried by the 009e brief. |
+| CD-1 (stale coordinator docstring) | New. Deferred until a coordinator change is approved. |
