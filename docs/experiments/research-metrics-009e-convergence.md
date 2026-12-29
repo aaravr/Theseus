@@ -136,3 +136,11 @@ See RF-002 (`docs/research/RF-002-repair-induced-specification-regression.md`).
 - **Verdict:** CHANGES. B2 and N1 resolved; S1's normative text correct; B1 incomplete.
 - **New defects:** 1, in operator-authored text, against 3 in repair 1. Advisor-proposed text introduced 0.
 - **Running totals:** 13 Codex sessions and 328,453 tokens; 6 owner interventions; 4 escalations.
+
+## Owner-directed B1/S1 resolution
+
+`aea8413` was confirmed with **CHANGES, 0 blocking**: one SHOULD-FIX (an overclaim carried from repair 1) and one NIT.
+- 19,967 tokens.
+- Running totals: 14 Codex sessions, 348,420 tokens, 7 owner interventions, 5 escalations.
+- Blocking per addendum confirmation: 2 → 2 → 1 → 0.
+- See RF-002 § 7.

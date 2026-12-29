@@ -88,3 +88,45 @@ B1 failed three times (A1, repair 1, the experiment). The confirmer's counterexa
 - The operator classified the findings by cause.
 - The operator's own token use is unmeasured.
 - None of this demonstrates runtime correctness.
+
+## 7 · Extension: owner-directed B1/S1 resolution (Z0, 2026-12-29)
+
+**Decision:** Z0 resolved B1 by a structural requirement, independent source review and an accepted assurance limitation (option (a)). This is recorded as an assurance-strategy clarification, not a waiver. Z0 also directed S1 to use exact integers. The operator applied both at `aea8413`, mostly in Z0's own wording.
+
+**Fresh confirmation: CHANGES, with 0 blocking findings.**
+- B1's structural resolution and S1 were confirmed.
+- One SHOULD-FIX: the E12 sentence claiming that "for the instrumented inputs, a rejection … after consumption fails the test" overclaims, because `list.__iter__(raw)` bypasses subclass hooks.
+- One NIT: a duplicated status condition.
+- 19,967 tokens; 42 s.
+
+**Provenance of the SHOULD-FIX:**
+- The original sentence ("a rejection that happens only after consumption fails the test") was operator-authored in repair 1 (`94aecb5`).
+- It went **unflagged by two confirmations** (repair 1 and the experiment). The operator narrowed it at `aea8413`, but didn't remove it.
+- It is the second time in 009e that an assurance *claim*, rather than a requirement, failed review. The first was the binary64 statement.
+
+### Findings distinguished by kind, as Z0 requested
+
+The operator classified the A1 findings across all four confirmations (A1, repair 1, experiment, B1/S1).
+
+| Kind | Findings | Notes |
+|---|---|---|
+| **Actual specification defects** (the requirement or design text was wrong or self-contradictory) | A1 B2 (release "has ended"), A1 N1 (inventory), A1 S1 (idempotency stated as submission); repair-1 B2 (gate rule 4 rejects the specified formula), repair-1 N1 (ledger classification) | These are real errors in normative text, fixable by wording |
+| **Inadequate test coverage** (the property is observable, but no test required observing it) | A1 B1 (no outer generator, iterator or list cases); A1 S2 (the gate missed aliasing) | Closed by adding fixtures (E12) and gate rules |
+| **Properties not fully observable by black-box testing** | repair-1 B1, and experiment B1 (iteration over exact built-in `list`/`tuple`); the B1/S1 SHOULD-FIX (base-class calls bypass subclass hooks) | No finite fixture set closes these. Z0 resolved them by a structural requirement plus source review. |
+| **Assurance claims exceeding the evidence** | A1 N2 and repair-1 S1 (JSON and binary64 precision); experiment S1 (rounded inequality); B1/S1 SHOULD-FIX (the "fails the test" claim) | Descriptive text about guarantees, not requirements. This is the most persistent residual category. |
+| **Assurance mechanisms that introduce disproportionate complexity** | repair-1 gate rule 4 (an operand grammar for `digest`); the trajectory of the B1 fixtures (pairs, then outer subclasses, then a considered line-tracing option) | Each mechanism added a new failure surface. Z0 halted the trajectory: no tracing, no extra AST gates. |
+
+### The reviewer-proposed remediation experiment: one trial
+
+- This is **one trial (n = 1), not sufficient evidence of general effectiveness**.
+- In it, advisor-proposed text introduced 0 new defects. The operator's own edits introduced 1, and kept an existing overclaim.
+- A plausible but unverified explanation is that the advisor was the same provider as the confirmer, so its text was pre-aligned with the confirmer's standards. That is a known limitation of the design, not a measured effect.
+
+### Running totals (009e, before implementation)
+
+| Measure | Value |
+|---|---|
+| Codex review and advisory sessions | 14 (9 brief, 4 addendum confirmations, 1 advisory) |
+| Codex tokens | 348,420 |
+| Owner interventions / escalations | 7 / 5 |
+| Addendum confirmations | 4, all CHANGES. Blocking per confirmation: 2 → 2 → 1 → 0. |

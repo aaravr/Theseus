@@ -391,3 +391,23 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 > No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
 >
 > Report through the mailbox.
+
+### Outcome of the owner-directed B1/S1 resolution: CHANGES (0 blocking), BLOCKED (2026-12-29)
+
+- **Resolution:** `aea8413`, which follows the authority record `fbef2f2`.
+- **Fresh Codex confirmation:** **CHANGES**, recorded verbatim in `009e-addendum-A1-b1s1-confirmation-codex.md`.
+  - **BLOCKING:** none.
+  - **B1:** the structural resolution is confirmed. The four-part requirement, the retained tests, the acknowledged limitation and the source-review obligation are all present.
+  - **S1:** resolved. The value is exact, the approximations are removed, and the binary64 and integer-digest reasoning is intact.
+  - **SHOULD-FIX:** E12's sentence "for the instrumented inputs, a rejection that happens only after consumption fails the test" overclaims, because `list.__iter__(raw)` bypasses the subclass hooks. The source review would catch it; the defect is in the description of what the tests establish. The sentence was first written by the operator in repair 1 (`94aecb5`). It went unflagged by two later confirmations, and the operator narrowed it, but did not remove it, at `aea8413`.
+  - **NIT:** the status paragraph states its acceptance condition twice.
+  - Scope stayed within B1, S1 and status updates. The record correctly says this is not a waiver or a containment exception.
+- **Per Z0, the work stops.** The addendum is **BLOCKED and not accepted**. The conditional implementation authority did **not** take effect. **009e implementation is not started.**
+- **Publication:** authorised regardless of verdict. Pushed as an ordinary fast-forward; the SHAs are in the push log.
+
+| State | Value |
+|---|---|
+| Brief `df40fd1` | Statically accepted, unchanged |
+| **Addendum A1** | **BLOCKED.** Four confirmations, all CHANGES; the last had 0 blocking findings |
+| Implementation, executable verification, admission, merge | None |
+| CO-4, CD-1, PO-2, RT-3 | Unchanged |
