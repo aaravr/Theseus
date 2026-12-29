@@ -292,3 +292,22 @@ This is a third owner authorisation touching A1. It is **not** a new automatic r
 > No candidate execution, executable verification, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
 >
 > Report through the mailbox.
+
+### Outcome of the remediation experiment: CHANGES, BLOCKED (2026-12-29)
+
+- **Phase 1, advisory proposals:** read-only Codex; no files modified (evidence `codex-009e-a1x-propose/`).
+- **Phase 2, application:** proposals applied mechanically at `80de533` after operator evaluation. B2, S1 and N1 were accepted unchanged. B1 was accepted with one operator addition.
+- **Phase 3, fresh Codex confirmation:** **CHANGES**, recorded verbatim in `009e-addendum-A1-experiment-confirmation-codex.md`. The review is not blind: it was exposed to the findings and the proposals, and the advisor and confirmer are the same provider.
+  - **BLOCKING B1:** an exact `list` or `tuple` iterated after the failed `dict` check, but before the return, still passes every fixture. The operator's reviewer check doesn't catch it.
+  - **SHOULD-FIX S1:** the operator's remediation record states C ≤ 2.52 × 10¹⁷. The true maximum is 2.52455616 × 10¹⁷, so the inequality is false. The normative binary64 text is correct.
+  - **Resolved:** B2 and N1.
+- **Per Phase 3, the work stops here.** No further repair. The addendum is **BLOCKED and NOT accepted**. Phase 4 did not trigger: **009e implementation is not authorised and not started.**
+- **RF-002:** `docs/research/RF-002-repair-induced-specification-regression.md`. It covers the comparison and argues that B1 needs an owner decision about the form of evidence.
+- **Publication:** the Phase 4 publication authority is held, because it sits under the GO-conditional phase. Remote `feature/009e-runtime-cycle` stays at `a2bb8c9`.
+
+| State | Value |
+|---|---|
+| Brief `df40fd1` | Statically accepted, unchanged |
+| **Addendum A1** | **BLOCKED.** Three confirmations, all CHANGES |
+| Implementation, executable verification, admission, merge | None |
+| CO-4, CD-1, PO-2, RT-3 | Unchanged |

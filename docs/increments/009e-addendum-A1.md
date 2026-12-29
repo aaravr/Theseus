@@ -1,5 +1,5 @@
 ---
-status: remediation-experiment-proposed (repair-1 CHANGES preserved)
+status: blocked (remediation-experiment confirmation CHANGES, escalated; no further repair authorised)
 amends: docs/increments/009e-runtime-cycle.md at df40fd1c3823ccaa9149c02f655c77fe4a9dbb5b (acceptance recorded at 7b7d63f2c9734bfda93634026cb3545d4d779b68)
 supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 ---
@@ -11,7 +11,7 @@ supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 
 **Precedence:** this addendum is part of the 009e acceptance criteria. Where it differs from the brief, the addendum wins. Everything else in the brief stands unchanged.
 
-**STATUS: remediation experiment, proposed (not accepted).** Repair 1 (`94aecb5`) received CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1, B2, S1, N1. Under Z0's reviewer-proposed remediation experiment, a read-only Codex advisory session proposed exact replacement text for those four findings. The operator evaluated the proposals and applied them mechanically (§ Remediation experiment). This addendum is not part of the 009e acceptance criteria unless a fresh confirmation returns GO.
+**STATUS: BLOCKED, NOT accepted** (third confirmation CHANGES: `docs/reviews/009e-addendum-A1-experiment-confirmation-codex.md`; B1 incomplete, and a new false inequality in the operator's remediation record). The text below is preserved as reviewed at `80de533`. Earlier history: Repair 1 (`94aecb5`) received CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1, B2, S1, N1. Under Z0's reviewer-proposed remediation experiment, a read-only Codex advisory session proposed exact replacement text for those four findings. The operator evaluated the proposals and applied them mechanically (§ Remediation experiment). This addendum is not part of the 009e acceptance criteria unless a fresh confirmation returns GO.
 
 **History:** the first version (`8cefdeb`, with wording fixes at `18dcc23`) received CHANGES (`docs/reviews/009e-addendum-A1-confirmation-codex.md`). § Repair map lists where each of its six findings is addressed.
 

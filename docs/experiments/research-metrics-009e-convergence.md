@@ -129,3 +129,10 @@ Only what the review records state is classified. Brief round 1 is not classifie
   - Reviewers were exposed to earlier findings.
   - The classification by cause is the operator's.
   - **No static verdict demonstrates runtime correctness.**
+
+## Remediation experiment (reviewer-proposed text)
+
+See RF-002 (`docs/research/RF-002-repair-induced-specification-regression.md`).
+- **Verdict:** CHANGES. B2 and N1 resolved; S1's normative text correct; B1 incomplete.
+- **New defects:** 1, in operator-authored text, against 3 in repair 1. Advisor-proposed text introduced 0.
+- **Running totals:** 13 Codex sessions and 328,453 tokens; 6 owner interventions; 4 escalations.
