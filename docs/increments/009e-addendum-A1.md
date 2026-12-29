@@ -1,5 +1,5 @@
 ---
-status: blocked (repair-1 confirmation CHANGES, escalated; no further repair authorised)
+status: remediation-experiment-proposed (repair-1 CHANGES preserved)
 amends: docs/increments/009e-runtime-cycle.md at df40fd1c3823ccaa9149c02f655c77fe4a9dbb5b (acceptance recorded at 7b7d63f2c9734bfda93634026cb3545d4d779b68)
 supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 ---
@@ -11,7 +11,7 @@ supersedes: A1 at 18dcc23 (confirmation CHANGES at 7f30b51, preserved)
 
 **Precedence:** this addendum is part of the 009e acceptance criteria. Where it differs from the brief, the addendum wins. Everything else in the brief stands unchanged.
 
-**STATUS: BLOCKED. This addendum is NOT accepted, and it is not part of the 009e acceptance criteria unless it is later accepted.** Repair 1's confirmation returned CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1 (E12 (e)/(f) do not detect outer-container iteration), B2 (gate rule 4 rejects the brief's digest formula), S1 (the binary64 claim is wrong: every permitted C is a multiple of 64 below 2⁵⁸, so it is exact in binary64), N1 (`unknown_assignment` grouping in the consistency table). The text below is preserved as reviewed at `94aecb5`, without correction.
+**STATUS: remediation experiment, proposed (not accepted).** Repair 1 (`94aecb5`) received CHANGES (`docs/reviews/009e-addendum-A1-repair1-confirmation-codex.md`): B1, B2, S1, N1. Under Z0's reviewer-proposed remediation experiment, a read-only Codex advisory session proposed exact replacement text for those four findings. The operator evaluated the proposals and applied them mechanically (§ Remediation experiment). This addendum is not part of the 009e acceptance criteria unless a fresh confirmation returns GO.
 
 **History:** the first version (`8cefdeb`, with wording fixes at `18dcc23`) received CHANGES (`docs/reviews/009e-addendum-A1-confirmation-codex.md`). § Repair map lists where each of its six findings is addressed.
 
@@ -60,7 +60,7 @@ These tests are added as **E11** and **E12**.
 | Test | Boundary | Positive control | Denials (each one mandatory) |
 |---|---|---|---|
 | **E11 store reads** | The `read` result in `start` **and** in `run_once` | An exact `tuple` of `Record`s proceeds | `read` returns, in turn: (a) a generator, (b) an iterator, (c) a `list` of the same records, (d) an instrumented `tuple` subclass that counts `__iter__`, `__len__`, `__getitem__` and `__bool__`. For each: `TypeError` is raised; the generator and iterator are shown unconsumed; the subclass is shown with zero instrumented calls; nothing is appended; the runner isn't called; the lease release attempt is recorded. Then (e) an exact tuple holding a `Record` subclass instance → `Halted(integrity)` in `run_once`, and `StartHalted(not_empty)` in `start` (which refuses any non-empty exact tuple before inspecting records); nothing is appended in either case. |
-| **E12 configuration mapping** | `load_config` | The literal dict gives a `ConfigSnapshot` | **Outer `raw`**, each → `ConfigError("raw")` with attempted consumption detected as follows: (a) an instrumented `dict` subclass counting `__getitem__`, `__iter__`, `__len__`, `__contains__`, `__bool__`, `keys`, `items`, `values` and `get` → zero calls. (b) An instrumented non-dict `Mapping` counting the same methods → zero calls. (c) A generator of `(key, value)` pairs, and (d) an iterator over such pairs → each unconsumed. (e) An exact `list`, and (f) an exact `tuple`, whose elements are instrumented pair objects (a `tuple` subclass counting `__iter__`, `__len__` and `__getitem__`) holding the literal config's keys and values → zero calls on every element. These inputs are chosen so that `dict(raw)` or `Mapping` handling **would** succeed; a rejection that happens only after consumption fails the test. **`roster`:** (g) a generator, an iterator, a `tuple`, and an instrumented `list` subclass → `ConfigError("roster")`, with the generator and iterator unconsumed and the subclass unread. (h) A `roster` item that is a `str` subclass → `ConfigError("roster")`. **Numbers:** (i) a bound or `cooldown_seconds` that is a `bool` or an `int` subclass → `ConfigError(field)`. **Snapshot:** (j) the caller's `roster` list mutated after `load_config` → the snapshot is unchanged. |
+| **E12 configuration mapping** | `load_config` | The literal dict gives a `ConfigSnapshot` | **Outer `raw`**, each → `ConfigError("raw")` with attempted consumption detected as follows: (a) an instrumented `dict` subclass counting `__getitem__`, `__iter__`, `__len__`, `__contains__`, `__bool__`, `keys`, `items`, `values` and `get` → zero calls. (b) An instrumented non-dict `Mapping` counting the same methods → zero calls. (c) A generator of `(key, value)` pairs, and (d) an iterator over such pairs → each unconsumed. (e) An exact `list`, and (f) an exact `tuple`, whose elements are instrumented pair objects (a `tuple` subclass counting `__iter__`, `__len__` and `__getitem__`) holding the literal config's keys and values → zero calls on every element. Repeat (e) and (f) with an instrumented outer `list` subclass and `tuple` subclass respectively, each holding the same pairs and counting `__iter__`, `__len__`, `__getitem__`, `__contains__`, `__bool__`, `__reversed__` and `__getattribute__` on entry using external counters → zero calls on each outer container and every element during `load_config`. The overrides preserve normal behaviour. Both subclasses are reachable inputs to `load_config(raw: object)` and fail its exact-dict check. Exact built-in lists and tuples cannot directly instrument outer iteration; their element counters detect pair access, while the subclass counters detect attempted outer traversal even if no pair is unpacked. **Residual limitation (operator addition, from the advisor's self-check):** a branch that traverses only exact built-in `list` or `tuple` inputs, without unpacking their elements, is not observable by these fixtures. The A1.3 production rule forbids it, and each implementation reviewer must confirm statically that `type(raw) is dict` is `load_config`'s first operation on `raw`. These inputs are chosen so that `dict(raw)` or `Mapping` handling **would** succeed; a rejection that happens only after consumption fails the test. **`roster`:** (g) a generator, an iterator, a `tuple`, and an instrumented `list` subclass → `ConfigError("roster")`, with the generator and iterator unconsumed and the subclass unread. (h) A `roster` item that is a `str` subclass → `ConfigError("roster")`. **Numbers:** (i) a bound or `cooldown_seconds` that is a `bool` or an `int` subclass → `ConfigError(field)`. **Snapshot:** (j) the caller's `roster` list mutated after `load_config` → the snapshot is unchanged. |
 
 "Shown unread" and "zero calls" mean every instrumented counter is zero after the call. "Unconsumed" means a subsequent `next()` returns the first element.
 
@@ -114,8 +114,8 @@ The brief's repair map recorded this matrix (round-2 security B3) as "not addres
   - A consumer that parses JSON integers into exact integers, or into signed 64-bit integers, reads `C` exactly.
 - **Cross-language numeric precision, which is not guaranteed:**
   - JSON does not fix numeric precision.
-  - A consumer that parses numbers as IEEE-754 binary64 holds integers exactly only up to 2⁵³ = 9_007_199_254_740_992.
-  - `C` exceeds that whenever the cooldown exceeds about 9_007_199_254 s (about 285 years), and does so at `MAX`. Such a consumer may round `C`, and re-serialising may change the bytes and so the digest.
+  - IEEE-754 binary64 represents every integer through 2⁵³ exactly, and some larger integers too.
+  - Every permitted `C` is exactly representable in binary64: it is a multiple of 1_000_000, hence of 64, and is below 2⁵⁸, where the spacing is at most 32. Exact representation does not guarantee that re-serialising produces identical bytes or the same digest.
 - **Rule:** a digest is checked only by recomputing it from a snapshot's integer values with exact integer arithmetic. It is never checked by parsing the JSON and re-serialising it. No 009e code parses the JSON. Cross-language interoperability beyond exact or int64 integer parsing is **not claimed**.
 
 **Prohibited timestamp arithmetic (closes S2).**
@@ -124,11 +124,11 @@ The brief's repair map recorded this matrix (round-2 security B3) as "not addres
   1. any read of an attribute named exactly `cooldown` (the `RoutingConfig` duration) outside `config.digest`. Names such as `cooldown_seconds` and `COOLDOWN_SECONDS_MAX` are integers and are not flagged;
   2. any reference to the name `timedelta` outside `config.build`, other than config.py's `from datetime import …` statement;
   3. inside `build`, any `+` or `-` operator (`BinOp` or `AugAssign`);
-  4. inside `digest`, any `+` or `-` whose operands are anything other than int constants, the attributes `.days`, `.seconds` and `.microseconds`, or products of those;
+  4. inside `digest`, any `+` or `-` (`BinOp` or `AugAssign`) with an attribute named exactly `cooldown` as either immediate operand (including the target of `AugAssign`);
   5. any call to `getattr`, `setattr`, `vars`, `eval`, `exec` or `compile`, and any access to `__dict__`;
   6. any import of `operator`. The brief's allowlist already excludes it; it is named here explicitly.
   - `SteppingClock` returns scripted instants only and performs no arithmetic on them.
-  - Synthetic sources must be flagged for each rule, including `d = config.routing.cooldown; deadline = now + d` in `cycle.py` (rule 1) and `now + timedelta(seconds=1)` (rule 2).
+  - Synthetic sources must be flagged for each rule, including `d = config.routing.cooldown; deadline = now + d` in `cycle.py` (rule 1), `now + timedelta(seconds=1)` (rule 2) and `now + config.routing.cooldown` in `digest` (rule 4). Rule 4 must accept `(days * 86400 + seconds) * 1_000_000 + microseconds`, including when the three duration fields are read directly as attributes.
 - **What the gate does and does not establish.** The gate confines the code paths by which a duration can be obtained. It does **not** prove that no prohibited arithmetic exists. Identifier and AST checks cannot see values that arrive through ports, through aliasing they don't model, or through dynamic code that rule 5 misses. The gate is one of three criteria, and none of them is sufficient alone:
   1. **The deterministic gate** above, applied by the operator before review. A flag is a finding.
   2. **Explicit independent review.** Each implementation reviewer must list every expression in the four files whose value can be a `datetime` or a `timedelta`, and every `+` or `-` that involves one, with its location. The reviewer records whether any of them adds or subtracts a duration to or from an instant. A missing list means the review is incomplete.
@@ -161,7 +161,7 @@ The operator checked this repair against the accepted brief, the earlier addendu
 | Brief E8 allowlist versus the A1.5 gate rule 6 | Consistent. `operator` was never allowed; rule 6 only names it. |
 | Brief E9 (g) fake hook "a `release` that raises" | A1.2 fixes the order: raise before any state change |
 | `routing.RoutingConfig` (`routing.py:89–90`: exact positive `timedelta`) and `_active` (`:206–208`) | Unchanged and consistent. `build` passes `timedelta(seconds=n)` with n ≥ 1. |
-| Ledger `stale_outcome` and `unknown_assignment` (`ledger.py:320–322`) | Applies only to a log containing the closing outcome, as A1.4 item 1 states |
+| Ledger `stale_outcome` and `unknown_assignment` (`ledger.py:318–322`) | `_close` returns `unknown_assignment` if `event.assignment >= facts.next_assignment`; otherwise it returns `stale_outcome` if there is no open assignment or its number differs from `event.assignment`. A1.4 item 1's committed crash is a `stale_outcome` case. |
 
 ## Scope
 
@@ -177,3 +177,17 @@ This addendum changes acceptance criteria, wording and the static gate only: A1.
 | S2: the gate is not proof | A1.5 Prohibited timestamp arithmetic: gate rules 1–6, review list, E6 (m) for 0A.R |
 | N1: inventory | A1.4 item 2 |
 | N2: JSON precision | A1.5 Integer representation versus numeric precision |
+
+## Remediation experiment (repair-1 confirmation → reviewer-proposed text)
+
+| Finding | Source of the replacement text | Operator evaluation |
+|---|---|---|
+| B1: outer-container iteration undetected | Codex advisory proposal, applied verbatim: E12 (e)/(f) repeated with instrumented outer `list`/`tuple` subclasses | Accepted. **One operator addition:** the residual-limitation sentence, which moves the advisor's own self-check residual into the criteria, plus a reviewer check of `load_config`'s first operation on `raw` |
+| B2: rule 4 rejects the digest formula | Codex, verbatim: rule 4 narrowed to `.cooldown` as an immediate operand of `+`/`-` in `digest`; synthetic cases extended | Accepted unchanged |
+| S1: binary64 statement wrong | Codex, verbatim | Accepted unchanged. Checked: C is a multiple of 10⁶ (so of 64), and C ≤ 2.52 × 10¹⁷ < 2⁵⁸, where the spacing is 32 |
+| N1: `unknown_assignment` grouping | Codex, verbatim; matches `ledger.py:318–322` (`_close`) | Accepted unchanged |
+
+**Independence limitations:**
+- This is **not** a blind review.
+- The advisory session saw the findings and authored the fix text. The confirming reviewer is the same provider (Codex), in a fresh session, and is exposed to the findings and to this process.
+- The operator chose to apply the proposals and authored the B1 addition and this section.
