@@ -30,7 +30,7 @@ These tests are added as **E11** and **E12**.
 
 | Test | Boundary | Positive control | Denials (each one mandatory) |
 |---|---|---|---|
-| **E11 store reads** | The `read` result in `start` **and** in `run_once` | An exact `tuple` of `Record`s proceeds | `read` returns, in turn: (a) a generator, (b) an iterator, (c) a `list` of the same records, (d) an instrumented `tuple` subclass that counts `__iter__`, `__len__`, `__getitem__` and `__bool__`. For each: `TypeError` is raised; the generator and iterator are shown unconsumed; the subclass is shown with zero instrumented calls; nothing is appended; the runner isn't called; the lease release attempt is recorded. Then (e) an exact tuple holding a `Record` subclass instance → `Halted(integrity)` in `run_once` and `StartHalted(...)` is never `StartOk`; nothing is appended. |
+| **E11 store reads** | The `read` result in `start` **and** in `run_once` | An exact `tuple` of `Record`s proceeds | `read` returns, in turn: (a) a generator, (b) an iterator, (c) a `list` of the same records, (d) an instrumented `tuple` subclass that counts `__iter__`, `__len__`, `__getitem__` and `__bool__`. For each: `TypeError` is raised; the generator and iterator are shown unconsumed; the subclass is shown with zero instrumented calls; nothing is appended; the runner isn't called; the lease release attempt is recorded. Then (e) an exact tuple holding a `Record` subclass instance → `Halted(integrity)` in `run_once`, and `StartHalted(not_empty)` in `start` (which refuses any non-empty exact tuple before inspecting records); nothing is appended in either case. |
 | **E12 configuration mapping** | `load_config` | The literal dict gives a `ConfigSnapshot` | (a) `raw` an instrumented `dict` subclass that counts `__getitem__`, `keys`, `__iter__`, `__len__`, `__contains__`, `get` and `items` → `ConfigError`, with zero instrumented calls. (b) `raw` a non-dict `Mapping` → `ConfigError`. (c) `roster` as, in turn: a generator, an iterator, a `tuple`, and an instrumented `list` subclass → `ConfigError("roster")`, with the generator and iterator unconsumed and the subclass unread. (d) a `roster` item that is a `str` subclass → `ConfigError("roster")`. (e) a bound or `cooldown_seconds` that is a `bool` or an `int` subclass → `ConfigError(field)`. (f) the caller's `roster` list mutated after `load_config` → the snapshot is unchanged. |
 
 "Shown unread" means the instrumented counter is zero after the call. "Unconsumed" means a subsequent `next()` returns the first element.
@@ -54,7 +54,7 @@ These tests are added as **E11** and **E12**.
 
 - `COOLDOWN_SECONDS_MAX = 252_455_616_000`
 - The supported domain is `1 ≤ cooldown_seconds ≤ 252_455_616_000`.
-- A value outside it gives `ConfigError("cooldown_seconds")` **before** conversion. That covers 0 and negatives; the brief's mapping of 0 and -1 from `RoutingConfig` still applies when the value is inside the representable range, and is unchanged in effect.
+- A value outside it, including 0 and negatives, gives `ConfigError("cooldown_seconds")` **before** conversion.
 - `COOLDOWN_SECONDS_MIN` is removed, because the lower bound is now 1. `RoutingConfig` still enforces positivity independently.
 
 **Derivation.**
