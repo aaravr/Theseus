@@ -104,6 +104,11 @@ _RoutingControl = (
 # --- Storage --------------------------------------------------------------
 
 
+def _require_lease(lease: object) -> None:
+    if type(lease) is not Lease or type(lease.epoch) is not int:
+        raise TypeError("store acquisition must yield an exact Lease with an int epoch")
+
+
 def _read(store: LedgerStore, lease: Lease) -> _Log:
     """Reject unstable reads before inspecting even their length."""
     log = store.read(lease)
@@ -143,6 +148,13 @@ def _persist(
     committed = store.append(lease, anchor, updated[-1])
     if type(committed) is StoreConflict:
         return Halted(HaltReason.store_conflict)
+    if type(committed) is not _ledger.AnchorOk:
+        raise TypeError("store acknowledgement must be an exact AnchorOk")
+    if type(committed.length) is not int or type(committed.head) is not str:
+        raise TypeError("anchor length and head must be exact int and str")
+    expected_ack = _ledger.AnchorOk(len(updated), updated[-1].digest)
+    if committed != expected_ack:
+        raise ValueError("store acknowledgement does not match the proposed extension")
     return updated, committed, facts
 
 
@@ -231,6 +243,7 @@ def start(
     lease = store.acquire()
     if type(lease) is Busy:
         return StartHalted("busy")
+    _require_lease(lease)
     try:
         return _start_empty(store, lease, snapshot, increment, clock)
     finally:
@@ -324,6 +337,7 @@ class AdvanceIncrement:
         lease = self.store.acquire()
         if type(lease) is Busy:
             return BusyResult()
+        _require_lease(lease)
         try:
             state = _load(self.store, lease)
             if type(state) is Halted:
