@@ -83,7 +83,7 @@ Only what the review records state is classified. Brief round 1 is not classifie
 | A1 confirmation (6) | B1, B2, S1, S2, N1, N2 | 4 in new addendum text: B2 (A1.3 versus A1.1), S2 (the proposed gate), N1 (inventory versus A1.4), N2 (the JSON claim) | 2: B1 (BN-2 coverage incomplete), S1 (the brief's idempotency wording, BN-3) |
 | A1 repair-1 confirmation (4) | B1, B2, S1, N1 | 3: B2, S1, N1 | 1: B1 |
 
-**Observation:** of 15 findings raised after a repair, 10 were introduced by the repair text itself. Amendments, rather than the original design, are the main source of new defects.
+**Observation:** of 15 findings raised after a repair or amendment, 10 were introduced by that new text itself. Amendments, rather than the original design, are the main source of new defects.
 
 ## Attribution by cause (operator classification of the findings above; not a reviewer judgement)
 
