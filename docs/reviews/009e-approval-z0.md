@@ -128,3 +128,80 @@ The addendum is at `18dcc23` (first draft `8cefdeb`, with wording fixes before r
 - **Confirmed sound:** BN-1; E11; E12 for `roster`; the cooldown derivation; the conversion and int64 digest; routing arithmetic; scope.
 
 **Per Z0, the work stops and escalates.** No repair has been made. **009e implementation is NOT authorised,** because its condition (addendum GO) failed. The accepted brief at `df40fd1` is unchanged.
+
+## Addendum A1 repair: owner-authorised budget extension (Z0, 2026-12-29)
+
+**This is the second explicit owner-authorised review-budget extension for 009e.** The counters are not reset. The A1 confirmation CHANGES at `7f30b51` and its escalation stand. This sets no precedent.
+
+Z0's message, verbatim:
+
+> 1. Addendum repair
+>
+> Authorised: one bounded repair of A1 (18dcc23), followed by one fresh independent Codex confirmation covering correctness, security and craftsmanship.
+>
+> Address all six outstanding findings:
+>
+> * B1: require rejection of unsupported top-level raw input types before iteration, conversion or other consumption. Include adversarial tests that detect attempted consumption, not merely an eventual rejection result.
+> * B2: correct the lease-release failure semantics. A failed release does not establish that the lease has ended. Distinguish production expiry guarantees from the fake store's explicit expiry mechanism.
+> * S1: restrict the idempotency guarantee to one committed closure, not one submission.
+> * S2: strengthen the static gate where practical. Do not claim that identifier checks alone prove the absence of prohibited timestamp arithmetic. Include explicit review and future executable verification criteria.
+> * N1: correct the file inventory.
+> * N2: qualify the JSON interoperability claim, distinguishing integer representation from cross-language numeric precision.
+>
+> Preserve the confirmed cooldown bound of 252,455,616,000 seconds and all previously accepted architectural decisions.
+>
+> Before submitting for review, perform a bounded static consistency check across the accepted brief, addendum, acceptance criteria, test inventory and existing component contracts. Pay particular attention to contradictory wording introduced by amendments.
+>
+> Record this repair as an explicit owner-authorised budget extension. Do not reset counters.
+>
+> If the confirmation returns CHANGES, stop. No further repair is authorised.
+>
+> 2. Publication
+>
+> Authorised to publish the complete 009e branch history, including the failed addendum, review records, metrics and subsequent repair outcome.
+>
+> Transparency takes precedence over presenting an artificially clean development history.
+>
+> Before publication:
+>
+> * Perform secret scans and scope checks.
+> * Reconcile exact-SHA evidence.
+> * Ensure the latest status record unambiguously identifies whether the addendum is accepted or blocked.
+> * Preserve all failed verdicts and escalation records.
+> * Use an ordinary fast-forward push only.
+> * Record previous and resulting remote SHAs.
+>
+> Publication does not constitute acceptance or merge readiness.
+>
+> 3. Conditional implementation
+>
+> If the repaired addendum receives GO across all three dimensions, the previous conditional implementation authorisation becomes effective without requiring another owner decision.
+>
+> Codex implements; Claude independently reviews correctness, craftsmanship and security.
+>
+> All previously specified implementation constraints, deterministic gates, repair budgets and containment restrictions remain unchanged.
+>
+> Publication of implementation candidates still requires separate authorisation.
+>
+> 4. Research metrics
+>
+> In addition to the existing metrics, record:
+>
+> * Total elapsed and active time from initial brief preparation to implementation readiness.
+> * Number of review sessions and model invocations.
+> * Number of owner interventions.
+> * Findings introduced by repairs versus findings carried forward.
+> * Findings attributable to specification ambiguity, contradiction, missing acceptance coverage or architectural defects.
+> * Token consumption and estimated cost, where reliably available.
+>
+> Do not invent unavailable measurements.
+>
+> Record specification convergence and owner-intervention frequency as research observations. We need to understand whether the assurance process is economically and operationally sustainable, not merely whether it eventually produces GO.
+>
+> 5. Containment
+>
+> CO-4, CD-1, PO-2 and RT-3 remain unchanged.
+>
+> No candidate execution, executable tests, assurance admission, containment exceptions, legacy automation reactivation or merges into develop or main are authorised.
+>
+> Report the outcome through the mailbox. If implementation proceeds, stop at static acceptance or exhaustion of the authorised repair budget.
