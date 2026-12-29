@@ -53,3 +53,26 @@ Most round-1 findings were RESOLVED in round 2. The blocking findings in round 2
 The SHOULD-FIX findings are:
 - Correctness S2: a stale-lease append with a matching anchor needs its own test.
 - Security B3: an FP-001 denial matrix is needed for store reads and for the `load_config` mapping.
+
+## Owner-authorised review-budget extension (Z0, 2026-12-29), verbatim extract
+
+> Authorised: one exceptional, bounded repair-and-review round for the 009e brief only.
+>
+> Record this as an explicit owner-authorised review-budget extension. Preserve the previous failed verdicts and escalation. Do not reset the counters or establish a precedent for automatic extensions.
+
+The extension directs five repairs:
+1. Ownership and recovery: reading does not establish ownership. Recovery depends on valid lease ownership and atomic store-side fencing, and the read-to-commit race must be addressed.
+2. Lease lifecycle: release attempts on every exit path, plus release failure, expiry and stale-owner release.
+3. Configuration overflow: `ConfigError`, with a precise numeric domain and boundary cases.
+4. E10: a reachable, deterministic clock-regression test, with no artificial production behaviour.
+5. Configuration provenance: the rebuilt-config approach is approved. That means a validated, deeply immutable snapshot at the trust boundary, nested values revalidated, no mutable aliases, and defined snapshot semantics, with no generic framework.
+
+The review requirements:
+- independent correctness, craftsmanship and security reviews;
+- the round recorded separately in the research metrics;
+- reviewers' exposure to prior findings documented;
+- reconciliation with the ledger and coordinator contracts.
+
+"If any reviewer returns CHANGES, stop and escalate. No further repair is authorised."
+
+**Counters (not reset):** brief rounds 1 and 2 both returned CHANGES ×3, and 1 repair has been used (`bfdf73e`). The extension adds round 3, with its repair at the commit that follows this record. It is not a precedent.
