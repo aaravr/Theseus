@@ -15,7 +15,7 @@ All reviews are by Codex Goldfish; the author is Claude.
 - **Shape of convergence:** blocking findings went 14 → 5 → 0. Most round-1 blockers were RESOLVED in round 2. The round-2 blockers were *deeper* forms of the same three themes: ownership and fencing, lease lifecycle, and configuration provenance. They were not new areas.
 - **First-pass acceptance:** none. The brief needed two repairs, and the second of them needed the owner's extension.
 - **Repair effectiveness:**
-  - Repair 1 resolved 22 of the 25 round-1 findings that were judged; the round-2 tables list the remainder as NOT RESOLVED.
+  - Repair 1 resolved 25 of the 30 round-1 findings assessed in the round-2 tables (correctness 10/13, security 6/8, craftsmanship 9/9), counted from those tables.
   - Repair 2 resolved all five extension items, with 0 blocking findings remaining.
 
 ## Owner interventions
